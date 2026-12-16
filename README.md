@@ -96,6 +96,24 @@ dumbo-ai/
 
 ---
 
+## 🎙️ Custom Voice Pipeline (set up before recording)
+
+Dumbo includes a voice-training pipeline under `packages/voice/`. Record your voice
+once, then fine-tune and export it:
+
+1. **Record** 30–60 min of clean speech (WAV, 16-bit, mono, 22 kHz) — see `packages/voice/README.md`
+2. **Prepare** the dataset (`scripts/prepare_dataset.py`)
+3. **Fine-tune** Piper or XTTS v2 (`scripts/train_xtts.py`)
+4. **Export** to ONNX (`scripts/export_onnx.py`)
+5. **Bundle** the `.onnx` + speaker wav into each app
+
+Full guide: `packages/voice/README.md`  
+Config: `packages/voice/pipeline.yaml`
+
+Your voice model stays on your machine unless you choose to sync it.
+
+---
+
 ## 👨‍💻 Who This Is For
 
 Built by an experienced developer (5 yrs startup + 2 yrs freelance) who wants:
@@ -113,7 +131,7 @@ Built by an experienced developer (5 yrs startup + 2 yrs freelance) who wants:
 - Node.js 20+ (for web/desktop)
 - Flutter SDK (for mobile)
 - Docker + Docker Compose (optional, for sync server)
-- An Apple Silicon Mac or GPU is recommended for local LLM speed
+- Runs on CPU — no GPU required (Apple Silicon or any x64 machine works)
 
 ### 1. Clone & install core
 

@@ -1,0 +1,14 @@
+{
+  "audio": {
+    "sample_rate": 22050
+  },
+  "model": {
+    "num_speakers": 1,
+    "speaker_id": 0
+  },
+  "dumbo": {
+    "voice_name": "dumbo-custom",
+    "language": "en",
+    "note": "Replace this with your fine-tuned Piper config after training"
+  }
+}

@@ -7,6 +7,7 @@
 3. **Cross-device continuity** — Start a conversation on desktop, continue on mobile.
 4. **Extensible** — Plugin SDK for actions; swappable models for LLM/STT/TTS.
 5. **Observable** — You can inspect what dumbo remembers, why it felt an emotion, and what it plans to do.
+6. **Lightweight by default** — Quantized small models (1B–2B params), CPU-first, no heavy PyTorch at runtime. Runs on modest hardware, not just your M5 Pro.
 
 ## System Components
 
@@ -41,11 +42,22 @@ The agent brain. Responsibilities:
 
 ### 4. Apps
 
-| App | Framework | Role |
-|-----|-----------|------|
-| Desktop | Tauri (Rust) + React | Primary local host; runs core LLM |
-| Mobile | Flutter | Voice-first companion; offline cache |
-| Web | Next.js | Browser fallback; no local LLM (uses sync API) |
+| App | Framework | Devices | Role |
+|-----|-----------|---------|------|
+| Desktop | Tauri (Rust) + React | macOS, Windows | Primary local host; runs core LLM |
+| Mobile | Flutter | iPhone | Voice-first companion; offline cache |
+| Web | Next.js | Browser | Fallback; no local LLM (uses sync API) |
+
+### Lightweight Model Stack
+
+| Component | Choice | Size | Runtime |
+|-----------|--------|------|---------|
+| LLM | Llama-3.2-1B-Instruct (GGUF Q4_K_M) | ~700 MB | llama-cpp-python (CPU) |
+| Embeddings | all-MiniLM-L6-v2 | ~80 MB | sentence-transformers |
+| STT | faster-whisper `base.en` | ~150 MB | CPU |
+| TTS | Piper ONNX (your voice) | ~50–150 MB | ONNX Runtime |
+
+All models are quantized. GPU is optional acceleration — nothing requires it.
 
 ### 5. Voice (`packages/voice`)
 

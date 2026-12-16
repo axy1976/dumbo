@@ -15,10 +15,34 @@ from pathlib import Path
 class LLMConfig:
     provider: str = os.getenv("DUMBO_LLM_PROVIDER", "llama-cpp")
     model_path: str | None = os.getenv("DUMBO_MODEL_PATH")
+    # Default: lightweight quantized model that runs on any CPU.
+    # Download a GGUF (e.g. Llama-3.2-1B-Instruct-Q4_K_M.gguf) and point here.
     n_ctx: int = int(os.getenv("DUMBO_N_CTX", "4096"))
-    n_gpu_layers: int = int(os.getenv("DUMBO_N_GPU_LAYERS", "0"))
+    n_gpu_layers: int = int(os.getenv("DUMBO_N_GPU_LAYERS", "0"))  # 0 = CPU-only
     temperature: float = float(os.getenv("DUMBO_TEMPERATURE", "0.7"))
     max_tokens: int = int(os.getenv("DUMBO_MAX_TOKENS", "512"))
+
+
+RECOMMENDED_MODELS = {
+    "llama-3.2-1b": {
+        "size_mb": 700,
+        "quant": "Q4_K_M",
+        "ram_min_gb": 4,
+        "note": "Best lightweight default. Runs well on CPU.",
+    },
+    "phi-3.5-mini": {
+        "size_mb": 2200,
+        "quant": "Q4_K_M",
+        "ram_min_gb": 6,
+        "note": "Strong reasoning, still CPU-friendly.",
+    },
+    "gemma-2-2b": {
+        "size_mb": 1500,
+        "quant": "Q4_K_M",
+        "ram_min_gb": 5,
+        "note": "Good balance of size and capability.",
+    },
+}
 
 
 @dataclass
