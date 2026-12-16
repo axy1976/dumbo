@@ -1,0 +1,30 @@
+[project]
+name = "dumbo-core"
+version = "0.1.0"
+description = "Local-first AI core for Dumbo — your second brain"
+requires-python = ">=3.11"
+dependencies = [
+    "llama-cpp-python>=0.2.0",
+    "sentence-transformers>=2.7.0",
+    "sqlite-vec>=0.1.0",
+    "numpy>=1.26.0",
+    "pydantic>=2.7.0",
+    "typer>=0.12.0",
+    "rich>=13.7.0",
+    "python-dotenv>=1.0.0",
+    "loguru>=0.7.0",
+]
+
+[project.optional-dependencies]
+mlx = ["mlx-lm>=0.12.0"]
+whisper = ["faster-whisper>=1.0.0"]
+tts = ["piper-tts>=0.1.0"]
+dev = ["pytest>=8.0.0", "ruff>=0.6.0", "black>=24.0.0"]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

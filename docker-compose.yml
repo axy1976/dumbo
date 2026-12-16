@@ -1,0 +1,28 @@
+# Dumbo cloud sync stack (optional — local LLM runs without this)
+services:
+  sync-api:
+    build: ./packages/sync
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://dumbo:dumbo@db:5432/dumbo
+      - REDIS_URL=redis://redis:6379/0
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-change-me-in-production}
+    depends_on:
+      - db
+      - redis
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dumbo
+      POSTGRES_PASSWORD: dumbo
+      POSTGRES_DB: dumbo
+    volumes:
+      - dumbo-db-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+
+volumes:
+  dumbo-db-data:

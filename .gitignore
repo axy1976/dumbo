@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+.env
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+.next/
+dist/
+build/
+*.tsbuildinfo
+
+# Flutter
+.dart_tool/
+.build/
+ios/Flutter/App.framework
+ios/Flutter/Generated.xcconfig
+ios/Flutter/Flutter.app
+
+# macOS
+.DS_Store
+
+# Dumbo data (local memory, models, voice — keep off GitHub)
+.dumbo/
+*.gguf
+*.onnx
+*.pth
+*.bin
+*.safetensors
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+Thumbs.db

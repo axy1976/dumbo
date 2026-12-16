@@ -1,0 +1,54 @@
+"""Configuration for Dumbo Core.
+
+All settings have sensible defaults. Override via environment variables
+prefixed with DUMBO_ or a config file at ~/.dumbo/config.yaml.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass
+class LLMConfig:
+    provider: str = os.getenv("DUMBO_LLM_PROVIDER", "llama-cpp")
+    model_path: str | None = os.getenv("DUMBO_MODEL_PATH")
+    n_ctx: int = int(os.getenv("DUMBO_N_CTX", "4096"))
+    n_gpu_layers: int = int(os.getenv("DUMBO_N_GPU_LAYERS", "0"))
+    temperature: float = float(os.getenv("DUMBO_TEMPERATURE", "0.7"))
+    max_tokens: int = int(os.getenv("DUMBO_MAX_TOKENS", "512"))
+
+
+@dataclass
+class MemoryConfig:
+    db_path: str = os.getenv("DUMBO_MEMORY_DB", "~/.dumbo/memory.db")
+    embedding_model: str = os.getenv("DUMBO_EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+    top_k: int = int(os.getenv("DUMBO_TOP_K", "5"))
+
+
+@dataclass
+class EmotionConfig:
+    enabled: bool = os.getenv("DUMBO_EMOTIONS", "1") == "1"
+    decay_rate: float = float(os.getenv("DUMBO_EMOTION_DECAY", "0.95"))
+
+
+@dataclass
+class VoiceConfig:
+    stt_provider: str = os.getenv("DUMBO_STT_PROVIDER", "whisper-local")
+    tts_provider: str = os.getenv("DUMBO_TTS_PROVIDER", "piper")
+    tts_model_path: str | None = os.getenv("DUMBO_TTS_MODEL_PATH")
+    voice_id: str = os.getenv("DUMBO_VOICE_ID", "default")
+
+
+@dataclass
+class DumboConfig:
+    llm: LLMConfig = field(default_factory=LLMConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
+    emotion: EmotionConfig = field(default_factory=EmotionConfig)
+    voice: VoiceConfig = field(default_factory=VoiceConfig)
+    data_dir: Path = Path(os.getenv("DUMBO_DATA_DIR", "~/.dumbo")).expanduser()
+
+    def ensure_dirs(self) -> None:
+        self.data_dir.mkdir(parents=True, exist_ok=True)
