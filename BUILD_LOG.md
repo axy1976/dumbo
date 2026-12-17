@@ -1,0 +1,323 @@
+# 📋 Dumbo Build Log
+
+> Engineering notebook for building Dumbo — your local-first second brain.
+> Every entry records: **what was tried, what tools were used, why the decision was made, and the outcome.**
+>
+> Updated continuously as the project evolves. Use this to re-learn the build process at any point.
+
+---
+
+## Project Context
+
+- **Project name:** Dumbo
+- **Goal:** Local-first, cross-device personal AI ("second brain") with custom voice, emotions, and on-device learning
+- **Developer profile:** 5 yrs startup + 2 yrs freelance, experienced dev
+- **Target devices:** macOS (primary), Windows, iPhone
+- **Dev machine:** MacBook Pro M5 Pro, 64 GB unified memory
+- **Deployment constraint:** Lightweight — must run on modest hardware (CPU-first, quantized models)
+- **License:** MIT (open source, resume-ready)
+- **Git:** Initialized, branch `main`
+
+---
+
+## Entry 1 — Project Scaffold (Day 1)
+
+**Date:** Mon Dec 16 2026
+
+**What was tried:**
+- Created empty repo at `/Users/axyzpro/Documents/dumbo-ai`
+- Scaffolded monorepo structure: `apps/`, `packages/core`, `packages/voice`, `docs/`
+- Wrote `README.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `LICENSE` (MIT)
+- Wrote `docker-compose.yml` for optional cloud sync stack
+- Wrote `.gitignore` (Python, Node, Flutter, macOS, Dumbo data, models)
+
+**Tools used:**
+- `write` tool (file creation)
+- `shell` (git init, git commit, directory listing)
+
+**Why these decisions:**
+- **Monorepo:** Keeps core AI, voice, sync, and apps in one repo — easier for a solo dev to manage and easier for contributors to understand the full system.
+- **MIT license:** Resume-friendly; companies can see it and use it without legal friction.
+- **Local-first, cloud-second:** Privacy is a core differentiator. Cloud only for optional sync, never for primary inference.
+- **CPU-first design:** Even though dev machine is M5 Pro/64GB, the product must run on any machine. Quantized small models (1B–2B params) instead of 7B+ models.
+
+**Files created:**
+- `README.md` — vision, architecture, roadmap, getting started
+- `ARCHITECTURE.md` — system design, data flow, security model
+- `CONTRIBUTING.md`, `LICENSE` — open-source hygiene
+- `docker-compose.yml` — optional sync stack (Postgres + Redis + FastAPI)
+- `.gitignore` — excludes `.venv/`, models (`.gguf`, `.onnx`, `.pth`), `.dumbo/` data
+
+**Outcome:** Repo initialized, first commit `6f6d3f5` on `main` branch.
+
+---
+
+## Entry 2 — Dumbo Core: LLM, Memory, Emotions, CLI (Day 1)
+
+**Date:** Mon Dec 16 2026
+
+**What was tried:**
+- Created `packages/core/pyproject.toml` with dependencies: `llama-cpp-python`, `sentence-transformers`, `sqlite-vec`, `numpy`, `pydantic`, `typer`, `rich`, `python-dotenv`, `loguru`
+- Created `packages/core/dumbo/` package:
+  - `config.py` — `DumboConfig` with `LLMConfig`, `MemoryConfig`, `EmotionConfig`, `VoiceConfig`; env-var prefixed (`DUMBO_*`)
+  - `llm.py` — `BaseLLM` abstract class; `MockLLM`, `LlamaCppLLM`, `MLXLLM`; `create_llm()` factory
+  - `memory.py` — `MemoryStore` (SQLite, 4 tiers: working/episodic/semantic/procedural)
+  - `emotion.py` — `EmotionModel` (valence/arousal/dominance state machine, decays toward neutral)
+  - `agent.py` — `DumboAgent` orchestrator; `TurnResult` dataclass; `chat()` method
+  - `cli.py` — Typer CLI with `chat` and `config` commands
+  - `errors.py` — custom exceptions
+  - `__init__.py`, `__main__.py`
+- Created `packages/core/tests/test_agent.py` (2 tests)
+- Created `packages/core/README.md`
+
+**Tools used:**
+- `write` tool (all files)
+- `shell` (`python3 -m venv .venv`, `pip install ...`, `python -m pytest tests/`)
+
+**Bugs encountered & fixes:**
+1. **`__init__.py` imported `LocalLLM` which didn't exist** — fixed by importing `BaseLLM, create_llm` instead.
+2. **`memory.py` imported `sqlite_vec` unconditionally** — caused `ModuleNotFoundError`. Fixed by wrapping in `try/except ModuleNotFoundError` so it degrades gracefully.
+3. **`MemoryStore.__init__` didn't store `_embedding_model_name`** — the property referenced an undefined attribute. Fixed by setting `self._embedding_model_name = embedding_model` in `__init__`.
+
+**Why these decisions:**
+- **Mock LLM default:** Lets the agent run immediately without downloading a 700MB+ model. Good for development and demos.
+- **SQLite memory (not Postgres):** Zero-server, serverless, single file. Fits "lightweight on any machine."
+- **Emotion state machine (valence/arousal/dominance):** Simple, interpretable, steers system prompt and (later) TTS prosody. Easy to explain in interviews.
+- **Typer + Rich CLI:** Modern Python CLI with nice colored output. Fast to build, looks professional.
+
+**Tests:** 2/2 passed (`test_mock_chat_returns_response`, `test_memory_stores_semantic_fact`)
+
+**Smoke test:** `python -m dumbo chat --model mock` — works. Greets, remembers "my name is Alex", shows emotion badge (😊/😐/😔), tracks memories used and fallback flag.
+
+**Commit:** `f85555a` — initial Dumbo scaffold
+
+---
+
+## Entry 3 — Voice Pipeline Scaffold (Day 2)
+
+**Date:** Tue Dec 17 2026
+
+**What was tried:**
+- Created `packages/voice/README.md` — recording guide (30–60 min, WAV 16-bit mono 22kHz, quiet room)
+- Created `packages/voice/pipeline.yaml` — dataset/tts/export/runtime config
+- Created `packages/voice/scripts/`:
+  - `prepare_dataset.py` — trims silence, normalizes, splits long clips into 5–15s segments, validates metadata
+  - `train_xtts.py` — stub (placeholder for Piper/XTTS fine-tuning)
+  - `export_onnx.py` — stub (placeholder for ONNX export)
+- Created `packages/voice/tts/example_piper_config.json` — config template
+
+**Tools used:**
+- `write` tool
+
+**Why these decisions:**
+- **Pipeline before recording:** User explicitly asked to set up the pipeline first so recordings are usable from day one. No training runs until scripts are executed with real data.
+- **Piper as default TTS backend:** Lightweight, CPU-friendly, outputs small ONNX models (~50–150 MB). XTTS v2 available for higher quality but heavier (~1 GB).
+- **Separate `packages/voice`:** Keeps voice concerns isolated from core agent logic.
+
+**Commit:** `f4ce825` — voice pipeline + lightweight CPU-first design
+
+---
+
+## Entry 4 — Lightweight Model Stack & Device Priorities (Day 2)
+
+**Date:** Tue Dec 17 2026
+
+**What was tried:**
+- Updated `packages/core/dumbo/config.py`:
+  - Changed `n_gpu_layers` default to `0` (CPU-only)
+  - Added `RECOMMENDED_MODELS` dict (Llama-3.2-1B ~700MB, Phi-3.5-mini ~2.2GB, Gemma-2-2B ~1.5GB, all Q4_K_M quantized)
+- Updated `ARCHITECTURE.md`:
+  - Added "Lightweight by default" design principle
+  - Added device table (macOS/Windows → Tauri+React, iPhone → Flutter, Web → Next.js)
+  - Added lightweight model stack table (LLM, embeddings, STT, TTS with sizes)
+- Updated `README.md`:
+  - Added voice pipeline setup section
+  - Changed prerequisite from "Apple Silicon or GPU recommended" to "Runs on CPU — no GPU required"
+
+**Tools used:**
+- `write` / `edit` tool
+
+**Why these decisions:**
+- **CPU-first:** Dev machine is powerful (M5 Pro/64GB) but the product must ship lightweight. Quantized 1B parameter models run fine on CPU with 4GB RAM.
+- **Tauri for desktop:** Single codebase ships to macOS + Windows. Rust backend + React frontend. Smaller than Electron.
+- **Flutter for iPhone:** Single codebase for mobile, good voice input/output support.
+
+**Commit:** `f4ce825` (amended)
+
+---
+
+## Entry 5 — User's Voice File Integrated (Day 3)
+
+**Date:** Fri Dec 18 2026
+
+**What was tried:**
+- Examined attached file: `/Users/axyzpro/Downloads/179753860469343945825hetu7-voicemaker.in-speech.wav`
+- Used Python `wave` module to inspect properties (soundfile not installed yet)
+- Found: 15.8 seconds, 16-bit PCM, mono, 48 kHz, Voicemaker.in source
+- Copied to `packages/voice/dataset/raw/wavs/0001_reference.wav`
+- Created `metadata.csv` with transcript entry
+- Created `dataset/raw/README.md` with warnings
+- Updated `pipeline.yaml`: `input_dir` → `./dataset/raw`, lowered `min_clip_seconds` to 3 (for short reference samples)
+- Installed `soundfile` in the venv
+- Ran `python scripts/prepare_dataset.py --input dataset/raw --output dataset/prepared`
+- **Bug:** CSV header row (`filename|transcript`) was being treated as data. Output was 2 clips both named `0001_reference_000.wav`/`001.wav` but the skip message said `missing dataset/raw/wavs/filename`.
+- **Fix:** Added header detection in `prepare_dataset.py` — if first column lowercased == "filename", skip that row.
+- Re-ran prep: produced 2 clips correctly at 22 kHz.
+- Copied reference to `~/.dumbo/voice/reference.wav` for runtime use.
+
+**Tools used:**
+- `shell` (`wave` module inspection, `pip install soundfile`, `python scripts/prepare_dataset.py`)
+- `write`/`edit` tool
+
+**Why these decisions:**
+- **Reference voice at `~/.dumbo/voice/reference.wav`:** Standard location that `DUMBO_REFERENCE_VOICE_WAV` env var points to. Apps can read it at runtime.
+- **22 kHz resample:** Matches Piper/XTTS expected sample rates. Reduces file size without quality loss for speech.
+
+**⚠️ Limitations noted in log:**
+- 15.8 seconds is **not enough** to train a custom voice model (needs 30–60 min). This is a reference sample only — usable for zero-shot XTTS cloning, not fine-tuning.
+- Source is Voicemaker.in AI speech — check terms of service before product use.
+
+**Outcome:** Prepared dataset at `packages/voice/dataset/prepared/` with 2 clips.
+
+---
+
+## Entry 6 — STT + TTS Integration into Core Agent (Day 3)
+
+**Date:** Fri Dec 18 2026
+
+**What was tried:**
+- Created `packages/core/dumbo/tts.py`:
+  - `BaseTTS` abstract class
+  - `MockTTS` — prints text instead of synthesizing
+  - `PiperTTS` — loads `.onnx` model via `piper-tts`, synthesizes WAV via `soundfile`
+  - `XTTSv2` — zero-shot cloning using speaker reference WAV via Coqui TTS
+  - `create_tts()` factory
+- Created `packages/core/dumbo/stt.py`:
+  - `BaseSTT` abstract class
+  - `MockSTT` — returns placeholder
+  - `FasterWhisperSTT` — local Whisper via `faster-whisper`, `int8` compute type for CPU
+  - `create_stt()` factory
+- Updated `packages/core/dumbo/config.py`:
+  - Added `reference_voice_wav` to `VoiceConfig` (default: `~/.dumbo/voice/reference.wav`)
+  - Changed `tts_provider` default from `piper` to `mock` (safe default)
+- Updated `packages/core/dumbo/agent.py`:
+  - Added `self.stt` and `self.tts` to `__init__`
+  - Added `voice_chat(audio_path, output_audio_path)` method — full STT → LLM → TTS pipeline
+  - Extended `TurnResult` with `audio_path` field
+- Updated `packages/core/dumbo/cli.py`:
+  - Added `speak` command — text → WAV
+  - Added `voice` command — input WAV → STT → LLM → TTS → output WAV
+  - Updated `config` command to show STT/TTS/reference voice
+- Updated `packages/core/dumbo/__init__.py` — exported new classes
+
+**Tools used:**
+- `write`/`edit` tool
+- `shell` (`python -m pytest tests/`, smoke tests of TTS/STT)
+
+**Bugs encountered & fixes:**
+1. **`pip` not found on system Python 3.14** — used `pip3` then created `.venv` with `python3 -m venv .venv`.
+2. **`soundfile` not in core venv** — installed via `pip install soundfile` inside the venv.
+3. **`prepare_dataset.py` header row bug** — fixed with header detection.
+
+**Smoke test results:**
+- Mock TTS: prints `[MOCK TTS] Hello, I am Dumbo...`, provider=mock, fallback=True ✅
+- XTTS v2 with reference: gracefully falls back (Coqui TTS not installed), provider=xtts_v2, fallback=True ✅
+- Mock STT: returns placeholder text ✅
+- Faster-whisper: gracefully falls back (not installed), returns empty text ✅
+- `python -m pytest tests/`: 2/2 passed ✅
+
+**Why these decisions:**
+- **Mock-first defaults:** Everything runs without installing heavy ML dependencies. User can opt into `piper` or `xtts_v2` when ready.
+- **STT → LLM → TTS in one method (`voice_chat`):** Clear pipeline that maps directly to the Tauri/Flutter app architecture later.
+- **`faster-whisper` with `int8`:** CPU-optimized Whisper. Small `tiny.en` or `base.en` models fit the lightweight constraint.
+- **Piper as primary TTS:** Smallest footprint, ONNX output, runs on CPU, can bundle with apps.
+
+**Commit:** `851fe61` — integrate voice pipeline with custom reference voice
+
+---
+
+## Entry 7 — Build Log Created (Day 3)
+
+**Date:** Fri Dec 18 2026
+
+**What was tried:**
+- Created this `BUILD_LOG.md` to document all entries above
+
+**Tools used:**
+- `write` tool
+
+**Why this decision:**
+- User explicitly requested: "through out this project building please do note the logs of try things and tools with why answer to check after and learn the process of building it"
+- This log is the single source of truth for the build process. Will be appended to with every future entry.
+
+**Next planned entry:** Will be added when we scaffold the Tauri desktop app or run real voice training.
+
+---
+
+## How to Use This Log
+
+| To find... | Look at... |
+|------------|------------|
+| Why we chose CPU-first models | Entry 4 |
+| Why we use SQLite not Postgres | Entry 2 |
+| What the voice file specs are | Entry 5 |
+| How to run the agent | Entry 2 (smoke test command) |
+| What bugs we hit and fixed | Each entry's "Bugs encountered & fixes" |
+| What to build next | "Next planned entry" at bottom |
+
+---
+
+## Quick Reference: Commands That Work
+
+```bash
+cd /Users/axyzpro/Documents/dumbo-ai/packages/core
+source .venv/bin/activate
+
+# Chat (text)
+python -m dumbo chat --model mock
+
+# Speak text to WAV (mock TTS)
+python -m dumbo speak "Hello, I'm Dumbo"
+
+# Full voice pipeline (STT → LLM → TTS)
+python -m dumbo voice /path/to/input.wav
+
+# See config
+python -m dumbo config
+
+# Run tests
+python -m pytest tests/
+
+# Prepare voice dataset (after recording your own voice)
+cd ../voice
+python scripts/prepare_dataset.py --input dataset/raw --output dataset/prepared
+```
+
+---
+
+## To Add Future Entries
+
+Copy this template:
+
+```
+## Entry N — [Title] (Day X)
+
+**Date:** [date]
+
+**What was tried:**
+- ...
+
+**Tools used:**
+- ...
+
+**Bugs encountered & fixes:**
+1. ...
+
+**Why these decisions:**
+- ...
+
+**Tests / smoke test results:**
+- ...
+
+**Commit:** [hash] — [message]
+```
