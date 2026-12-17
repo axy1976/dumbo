@@ -1,6 +1,6 @@
 """DumboAgent — the main orchestrator.
 
-Wires together LLM, memory, emotion, and (soon) voice/actions into one
+Wires together LLM, memory, emotion, STT, and TTS into one
 conversational agent that learns over time.
 """
 
@@ -13,6 +13,8 @@ from dumbo.config import DumboConfig
 from dumbo.emotion import EmotionModel, EmotionState
 from dumbo.llm import BaseLLM, create_llm
 from dumbo.memory import MemoryStore
+from dumbo.stt import BaseSTT, create_stt
+from dumbo.tts import BaseTTS, create_tts
 
 
 @dataclass
@@ -21,6 +23,7 @@ class TurnResult:
     emotion: EmotionState
     memories_used: list[str]
     fallback: bool = False
+    audio_path: str | None = None  # path to synthesized TTS audio
 
 
 class DumboAgent:
@@ -37,6 +40,14 @@ class DumboAgent:
             decay_rate=self.config.emotion.decay_rate,
             enabled=self.config.emotion.enabled,
         )
+        self.stt: BaseSTT = create_stt(
+            provider=self.config.voice.stt_provider,
+        )
+        self.tts: BaseTTS = create_tts(
+            provider=self.config.voice.tts_provider,
+            model_path=self.config.voice.tts_model_path,
+            speaker_wav=self.config.voice.reference_voice_wav,
+        )
 
         self.system_prompt = (
             "You are Dumbo, a personal AI assistant and second brain. "
@@ -48,7 +59,7 @@ class DumboAgent:
         )
 
     def chat(self, user_message: str) -> TurnResult:
-        """Process one user turn and return Dumbo's response."""
+        """Process one user text turn and return Dumbo's response."""
 
         # 1. Decay emotion from previous turn
         self.emotion.decay()
@@ -63,7 +74,11 @@ class DumboAgent:
 
         # 4. Build emotion-aware system prompt
         emotion_prompt = self.emotion.state.to_prompt_injection()
-        full_system = f"{self.system_prompt}\n\nCurrent emotional state: {emotion_prompt}\n\nRelevant memories:\n{memory_context}"
+        full_system = (
+            f"{self.system_prompt}\n\n"
+            f"Current emotional state: {emotion_prompt}\n\n"
+            f"Relevant memories:\n{memory_context}"
+        )
 
         # 5. Generate response
         response = self.llm.generate(
@@ -83,9 +98,12 @@ class DumboAgent:
             metadata={"role": "assistant", "model": response.model},
         )
 
-        # 7. Extract and store semantic facts (naive: store any message with "I am" or "my")
+        # 7. Extract and store semantic facts
         lower = user_message.lower()
-        if any(phrase in lower for phrase in ["i am", "my name", "i like", "i prefer", "i work"]):
+        if any(
+            phrase in lower
+            for phrase in ["i am", "my name", "i like", "i prefer", "i work"]
+        ):
             self.memory.add(
                 tier="semantic",
                 content=user_message,
@@ -98,6 +116,32 @@ class DumboAgent:
             memories_used=[m.content for m in memories],
             fallback=response.fallback,
         )
+
+    def voice_chat(self, audio_path: str, output_audio_path: str | None = None) -> TurnResult:
+        """Full voice pipeline: STT → LLM → TTS.
+
+        1. Transcribe the user's audio
+        2. Process through the normal chat flow
+        3. Synthesize the response with your custom voice
+        """
+
+        # 1. STT: audio → text
+        stt_result = self.stt.transcribe(audio_path)
+        user_message = stt_result.text
+
+        if not user_message:
+            user_message = "[I couldn't hear anything clearly.]"
+
+        # 2. LLM + memory + emotion
+        result = self.chat(user_message)
+
+        # 3. TTS: text → audio (your custom voice)
+        if output_audio_path:
+            tts_result = self.tts.synthesize(result.response, output_audio_path)
+            result.audio_path = tts_result.audio_path
+            result.fallback = result.fallback or tts_result.fallback
+
+        return result
 
     def close(self) -> None:
         self.memory.close()

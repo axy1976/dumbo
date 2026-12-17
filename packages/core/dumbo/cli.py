@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 from rich.console import Console
 from rich.panel import Panel
@@ -67,6 +69,78 @@ def chat(
 
 
 @app.command()
+def speak(
+    text: str = typer.Argument(..., help="Text for Dumbo to speak"),
+    output: str = typer.Option("dumbo_response.wav", "--output", "-o", help="Output WAV file"),
+    provider: str = typer.Option(None, "--provider", "-p", help="TTS provider: mock, piper, xtts_v2"),
+) -> None:
+    """Synthesize text to speech using your custom voice."""
+    config = DumboConfig()
+    if provider:
+        config.voice.tts_provider = provider
+
+    agent = DumboAgent(config)
+    output_path = str(Path(output).expanduser())
+
+    result = agent.tts.synthesize(text, output_path)
+
+    if result.audio_path:
+        console.print(Panel.fit(
+            f"🎙️ Dumbo spoke: {text}\n"
+            f"Audio saved to: [bold]{result.audio_path}[/bold]\n"
+            f"Provider: {result.provider} | Duration: {result.duration_seconds:.1f}s",
+            title="Dumbo Voice",
+        ))
+    else:
+        console.print(Panel.fit(
+            f"🎙️ Dumbo (mock): {text}\n"
+            f"No audio synthesized — install a TTS provider (piper or xtts_v2).",
+            title="Dumbo Voice",
+        ))
+
+    agent.close()
+
+
+@app.command()
+def voice(
+    audio: str = typer.Argument(..., help="Path to your input WAV file"),
+    output: str = typer.Option("dumbo_response.wav", "--output", "-o", help="Output response WAV file"),
+) -> None:
+    """Full voice pipeline: STT → LLM → TTS (your custom voice)."""
+    config = DumboConfig()
+    agent = DumboAgent(config)
+    output_path = str(Path(output).expanduser())
+
+    result = agent.voice_chat(audio, output_path)
+
+    # Show what was heard
+    console.print(Panel(
+        f"You said: [bold]{result.response}[/bold]",
+        title="Dumbo heard (STT)",
+    ))
+
+    # Emotion badge
+    e = result.emotion
+    mood = (
+        "😊" if e.valence > 0.3 else "😔" if e.valence < -0.3 else "😐"
+    )
+    console.print(
+        Panel(
+            result.response,
+            title=f"Dumbo {mood}",
+            subtitle=f"memories used: {len(result.memories_used)} | fallback: {result.fallback}",
+        )
+    )
+
+    if result.audio_path:
+        console.print(f"🎙️ Response audio saved to: [bold]{result.audio_path}[/bold]")
+    else:
+        console.print("🔇 No audio synthesized — install a TTS provider.")
+
+    agent.close()
+
+
+@app.command()
 def config() -> None:
     """Show current configuration."""
     cfg = DumboConfig()
@@ -74,7 +148,9 @@ def config() -> None:
     console.print(f"LLM: {cfg.llm.provider} @ {cfg.llm.model_path or 'default'}")
     console.print(f"Memory DB: {cfg.memory.db_path}")
     console.print(f"Emotions: {cfg.emotion.enabled}")
-    console.print(f"Voice TTS: {cfg.voice.tts_provider}")
+    console.print(f"STT: {cfg.voice.stt_provider}")
+    console.print(f"TTS: {cfg.voice.tts_provider}")
+    console.print(f"Reference voice: {cfg.voice.reference_voice_wav}")
 
 
 if __name__ == "__main__":

@@ -80,9 +80,14 @@ def main() -> None:
     rows: list[dict[str, str]] = []
     with open(metadata_in, newline="", encoding="utf-8") as f:
         reader = csv.reader(f, delimiter="|")
+        header = True  # skip first row if it looks like a header
         for row in reader:
             if len(row) < 2:
                 continue
+            if header and row[0].strip().lower() == "filename":
+                header = False
+                continue
+            header = False
             wav_name, transcript = row[0].strip(), row[1].strip()
             wav_path = wavs_in / wav_name
             if not wav_path.exists():

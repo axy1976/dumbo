@@ -61,9 +61,14 @@ class EmotionConfig:
 @dataclass
 class VoiceConfig:
     stt_provider: str = os.getenv("DUMBO_STT_PROVIDER", "whisper-local")
-    tts_provider: str = os.getenv("DUMBO_TTS_PROVIDER", "piper")
+    tts_provider: str = os.getenv("DUMBO_TTS_PROVIDER", "mock")
     tts_model_path: str | None = os.getenv("DUMBO_TTS_MODEL_PATH")
     voice_id: str = os.getenv("DUMBO_VOICE_ID", "default")
+    # Path to your prepared reference voice WAV (used by XTTS/Piper zero-shot)
+    reference_voice_wav: str | None = os.getenv(
+        "DUMBO_REFERENCE_VOICE_WAV",
+        str(Path("~/.dumbo/voice/reference.wav").expanduser()),
+    )
 
 
 @dataclass

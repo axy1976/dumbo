@@ -2,10 +2,10 @@
 # Edit paths to match your recording setup before running scripts.
 
 dataset:
-  input_dir: "~/dumbo_voice"        # your raw recordings + metadata.csv
+  input_dir: "./dataset/raw"         # your raw recordings + metadata.csv
   output_dir: "./dataset/prepared"   # cleaned, split clips
   sample_rate: 22050                 # Hz
-  min_clip_seconds: 5
+  min_clip_seconds: 3                # lowered for short reference samples
   max_clip_seconds: 15
   silence_threshold: -40             # dB
   normalize: true
