@@ -1,0 +1,12 @@
+[project]
+name = "dumbo-plugin-sdk"
+version = "0.1.0"
+description = "Action plugin SDK for Dumbo autonomous agent"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"

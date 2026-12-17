@@ -1,0 +1,14 @@
+[project]
+name = "dumbo-autonomous-agent"
+version = "0.1.0"
+description = "Autonomous task planning and execution for Dumbo"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7.0",
+    "dumbo-device-control>=0.1.0",
+    "dumbo-core>=0.1.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"

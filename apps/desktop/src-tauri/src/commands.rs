@@ -333,3 +333,72 @@ agent.close()
         .map_err(|e| format!("json parse error: {}", e))?;
     Ok(parsed)
 }
+
+#[derive(Debug, Deserialize)]
+struct AutonomousInput {
+    goal: String,
+    confirmed: Option<bool>,
+    explicit_approval: Option<bool>,
+    dry_run: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+struct AutonomousOutput {
+    success: bool,
+    steps_completed: Vec<String>,
+    steps_failed: Vec<String>,
+    summary: String,
+    timestamp: String,
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn dumbo_autonomous(input: AutonomousInput) -> Result<AutonomousOutput, String> {
+    let python = dumbo_python();
+    let module_dir = dumbo_module_dir();
+
+    let confirmed = input.confirmed.unwrap_or(false);
+    let explicit_approval = input.explicit_approval.unwrap_or(false);
+    let dry_run = input.dry_run.unwrap_or(false);
+
+    let script = format!(
+        r#"
+import json, sys
+sys.path.insert(0, ".")
+from dumbo.agent import DumboAgent
+
+cfg = DumboConfig()
+agent = DumboAgent(cfg)
+result = agent.autonomous({goal:!r}, confirmed={confirmed}, explicit_approval={explicit_approval}, dry_run={dry_run})
+print(json.dumps(result))
+agent.close()
+"#,
+        goal = input.goal,
+        confirmed = confirmed,
+        explicit_approval = explicit_approval,
+        dry_run = dry_run,
+    );
+
+    let mut cmd = Command::new(&python);
+    cmd.current_dir(&module_dir)
+       .arg("-c")
+       .arg(&script)
+       .stdout(Stdio::piped())
+       .stderr(Stdio::piped());
+
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let reader = BufReader::new(stdout);
+    let output: Result<String, _> = reader.lines().collect();
+    let status = child.wait().map_err(|e| e.to_string())?;
+    let out = output.map_err(|e| e.to_string())?;
+
+    if !status.success() {
+        return Err(format!("dumbo autonomous failed: {}", out));
+    }
+
+    let parsed: AutonomousOutput = serde_json::from_str(out.trim())
+        .map_err(|e| format!("json parse error: {}", e))?;
+    Ok(parsed)
+}
+

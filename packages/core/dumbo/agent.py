@@ -8,13 +8,22 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
-
 from dumbo.config import DumboConfig
 from dumbo.emotion import EmotionModel, EmotionState
 from dumbo.llm import BaseLLM, create_llm
 from dumbo.memory import MemoryStore
 from dumbo.stt import BaseSTT, create_stt
 from dumbo.tts import BaseTTS, create_tts
+
+try:
+    from dumbo_autonomous.agent import AutonomousAgent as _AutonomousAgent
+    from dumbo_autonomous.planner import TaskPlanner
+    from dumbo_autonomous.safety import AutonomousSafetyGuard
+    from dumbo_device.controller import DeviceController
+    from dumbo_device.safety import SafetyGuard
+    _HAS_AUTONOMOUS = True
+except ImportError:
+    _HAS_AUTONOMOUS = False
 
 
 @dataclass
@@ -48,6 +57,9 @@ class DumboAgent:
             model_path=self.config.voice.tts_model_path,
             speaker_wav=self.config.voice.reference_voice_wav,
         )
+
+        # Autonomous agent (lazy-initialized when first used)
+        self._autonomous_agent: Any | None = None
 
         self.system_prompt = (
             "You are Dumbo, a personal AI assistant and second brain. "
@@ -142,6 +154,67 @@ class DumboAgent:
             result.fallback = result.fallback or tts_result.fallback
 
         return result
+
+    def autonomous(
+        self,
+        goal: str,
+        confirmed: bool = False,
+        explicit_approval: bool = False,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Execute a goal autonomously on the user's behalf.
+
+        Dumbo plans the task, checks safety, and executes steps across
+        devices and smart home ecosystem.
+
+        Returns a dict with: success, steps_completed, steps_failed, summary
+        """
+        if not _HAS_AUTONOMOUS:
+            return {
+                "success": False,
+                "error": "Autonomous agent not installed. Run: pip install dumbo-autonomous-agent dumbo-device-control",
+                "steps_completed": [],
+                "steps_failed": [],
+                "summary": "Autonomous mode unavailable",
+            }
+
+        if self._autonomous_agent is None:
+            # Lazy init: create device controller + safety guard + planner
+            device_controller = DeviceController(
+                safety_guard=SafetyGuard(
+                    risk_tolerance="medium",
+                    audit_log_path=str(self.config.data_dir / "audit.log"),
+                )
+            )
+            safety_guard = AutonomousSafetyGuard(risk_tolerance="medium")
+            task_planner = TaskPlanner()
+            self._autonomous_agent = _AutonomousAgent(
+                device_controller=device_controller,
+                safety_guard=safety_guard,
+                task_planner=task_planner,
+            )
+
+        report = self._autonomous_agent.autonomous(
+            goal=goal,
+            confirmed=confirmed,
+            explicit_approval=explicit_approval,
+            dry_run=dry_run,
+        )
+
+        # Store the goal and result in memory
+        self.memory.add(
+            tier="episodic",
+            content=f"autonomous_goal: {goal}",
+            metadata={"success": report.success, "steps": len(report.steps_completed)},
+        )
+
+        return {
+            "success": report.success,
+            "steps_completed": report.steps_completed,
+            "steps_failed": report.steps_failed,
+            "summary": report.summary,
+            "timestamp": report.timestamp,
+        }
 
     def close(self) -> None:
         self.memory.close()

@@ -1,0 +1,21 @@
+[project]
+name = "dumbo-device-control"
+version = "0.1.0"
+description = "Cross-platform device control for Dumbo autonomous agent"
+requires-python = ">=3.11"
+dependencies = [
+    "pyobjc-framework-Cocoa>=9.0; sys_platform == 'darwin'",
+    "pyobjc-framework-Quartz>=9.0; sys_platform == 'darwin'",
+    "pywin32>=306; sys_platform == 'win32'",
+    "dbus-python>=1.2.0; sys_platform == 'linux'",
+    "pyautogui>=0.9.54",
+    "pydantic>=2.7.0",
+]
+
+[project.optional-dependencies]
+adb = ["ppadb>=0.2.0"]
+dev = ["pytest>=8.0.0"]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"

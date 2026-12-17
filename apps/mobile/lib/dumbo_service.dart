@@ -79,6 +79,43 @@ class DumboService {
       referenceVoice: data['reference_voice'],
     );
   }
+
+  /// Execute an autonomous task goal on the user's behalf.
+  Future<AutonomousResult> autonomous({
+    required String goal,
+    bool confirmed = false,
+    bool explicitApproval = false,
+    bool dryRun = false,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$_baseUrl/api/autonomous'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'goal': goal,
+        'confirmed': confirmed,
+        'explicit_approval': explicitApproval,
+        'dry_run': dryRun,
+      }),
+    );
+
+    if (res.statusCode != 200) {
+      throw Exception('Dumbo autonomous failed: ${res.statusCode}');
+    }
+
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    return AutonomousResult(
+      success: data['success'] ?? false,
+      stepsCompleted: (data['steps_completed'] as List?)
+          ?.map((e) => e as String)
+          .toList() ?? [],
+      stepsFailed: (data['steps_failed'] as List?)
+          ?.map((e) => e as String)
+          .toList() ?? [],
+      summary: data['summary'] ?? '',
+      timestamp: data['timestamp'] ?? '',
+      error: data['error'],
+    );
+  }
 }
 
 class DumboResponse {
@@ -130,5 +167,24 @@ class DumboConfig {
     required this.sttProvider,
     required this.ttsProvider,
     this.referenceVoice,
+  });
+}
+
+/// Result of an autonomous task execution.
+class AutonomousResult {
+  final bool success;
+  final List<String> stepsCompleted;
+  final List<String> stepsFailed;
+  final String summary;
+  final String timestamp;
+  final String? error;
+
+  AutonomousResult({
+    required this.success,
+    required this.stepsCompleted,
+    required this.stepsFailed,
+    required this.summary,
+    required this.timestamp,
+    this.error,
   });
 }

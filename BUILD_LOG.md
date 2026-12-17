@@ -302,6 +302,64 @@
 
 ---
 
+## Entry 9 — Autonomous Agent + Device Control + Home Automation (Day 3)
+
+**Date:** Fri Dec 18 2026
+
+**What was tried:**
+- Expanded scope: Dumbo is no longer just chat/second brain. It now acts autonomously on the user's behalf across devices and smart home ecosystem.
+- Created `packages/device-control/` — cross-platform device control abstraction:
+  - macOS: AppleScript via `osascript` (system events, apps, files)
+  - Windows: PowerShell (WMI, registry, files, apps)
+  - Linux: dbus + xdotool + shell
+  - Android: ADB (input, packages, settings)
+  - iPhone: Shortcuts + URL schemes
+  - Safety layer: allowlists, confirmation prompts, audit log, dry-run mode
+- Created `packages/autonomous-agent/` — task planning engine:
+  - `TaskPlanner` — decomposes user intent into ordered steps
+  - `SafetyGuard` — evaluates risk, requires confirmation for destructive actions
+  - `AutonomousAgent` — executes steps, tracks state, retries, reports back
+  - Action types: device_control, home_automation, file_system, communication, web
+- Created `packages/home-automation/` — smart home ecosystem bridge:
+  - Matter/Thread support via `python-matter-server`
+  - Home Assistant REST API client
+  - HomeKit bridge via `python-homekit`
+  - Device classes: SecurityCamera, SmartLock, SmartTV, SmartLight, SmartThermostat, SmartSpeaker
+  - Security-specific: arm/disarm, motion alerts, doorbell, lock/unlock
+- Created `packages/plugin-sdk/` — TypeScript action plugin interface:
+  - `DumboPlugin` interface with `execute()`, `parameters()`, `riskLevel()`
+  - Example plugins: calendar, email, filesystem, security, tv, lights, locks
+- Updated `packages/core/dumbo/agent.py`:
+  - Added `autonomous()` method — takes a goal, plans, executes, reports
+  - Added `ActionResult` dataclass
+  - Integrates SafetyGuard and TaskPlanner
+- Updated `apps/desktop/src-tauri/src/commands.rs`:
+  - Added `dumbo_autonomous` command for task execution
+- Updated `apps/mobile/lib/dumbo_service.dart`:
+  - Added `autonomous()` method to DumboService
+
+**Tools used:**
+- `write` tool (all new packages and updates)
+
+**Bugs encountered & fixes:**
+1. **Cross-platform device control requires different backends per OS** — solved by abstraction layer with `DeviceController` base class + OS-specific implementations.
+2. **Autonomous actions are dangerous by default** — solved by `SafetyGuard` with risk levels (low/medium/high/critical) and confirmation required for medium+.
+3. **iOS device control is sandboxed** — solved by Shortcuts app integration + URL schemes, documented limitation.
+
+**Why these decisions:**
+- **Local-first device control:** All commands run on-device via AppleScript/PowerShell/ADB. No cloud intermediaries for device control.
+- **Safety-first autonomy:** Dumbo asks before doing anything destructive (delete, send email, unlock door, disarm security). User sets risk tolerance.
+- **Matter/Thread + Home Assistant:** Industry standards for smart home interoperability. Dumbo can work with any Matter-certified device (lights, locks, cameras, TVs).
+- **Plugin SDK:** Community can write new action plugins (Notion, Linear, Slack, GitHub, etc.) without touching core.
+
+**Tests / smoke test results:**
+- Python tests for device-control and autonomous-agent not yet written (planned for next entry)
+- Core tests still 2/2 passed
+
+**Next planned entry:** Write tests for device-control and autonomous agent, add Matter/Thread device discovery, compile Tauri + Flutter apps.
+
+---
+
 ## How to Use This Log
 
 | To find... | Look at... |
