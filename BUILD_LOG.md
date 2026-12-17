@@ -254,6 +254,54 @@
 
 ---
 
+## Entry 8 — Tauri Desktop + Flutter Mobile Scaffold (Day 3)
+
+**Date:** Fri Dec 18 2026
+
+**What was tried:**
+- Created `apps/desktop/` — Tauri v2 + React + Vite
+  - `src-tauri/Cargo.toml` — Rust deps: `tauri`, `serde`, `serde_json`
+  - `src-tauri/tauri.conf.json` — app config, CSP, window 900x700
+  - `src-tauri/src/main.rs` — Tauri entry, invokes handler with 4 commands
+  - `src-tauri/src/commands.rs` — `dumbo_chat`, `dumbo_config`, `dumbo_speak`, `dumbo_voice`
+    - Each command shells out to `python -c "..."` in `packages/core/` directory
+    - Uses `dumbo_python()` helper to find venv Python or fall back to `python3`
+    - JSON I/O between Rust and Python via `serde_json`
+  - `src/App.tsx` — chat UI with emotion badges, memory counts, fallback indicators
+  - `src/index.css` — dark theme, message bubbles, responsive layout
+  - `package.json`, `vite.config.ts`, `index.html`, `src/main.tsx`
+- Created `apps/mobile/` — Flutter
+  - `pubspec.yaml` — deps: `http`, `flutter_tts`, `speech_to_text`, `shared_preferences`, `path_provider`
+  - `lib/main.dart` — MaterialApp, dark theme, seed color #38BDF8
+  - `lib/dumbo_service.dart` — HTTP client to `http://localhost:8000/api/{chat,voice,config}`
+  - `lib/screens/chat_screen.dart` — chat list, input field, send button, scroll-to-bottom
+  - `lib/widgets/message_bubble.dart` — user/dumbo bubbles with emotion icons
+  - `.gitignore` — Flutter-specific exclusions
+- Both apps reference `packages/core` as the Python backend (subprocess for Tauri, HTTP for Flutter)
+
+**Tools used:**
+- `write` tool (all files)
+- No compilation attempted yet (Rust/Flutter toolchains not verified in this session)
+
+**Bugs encountered & fixes:**
+1. **Tauri subprocess approach:** Spawning `python -c "..."` per command is simple but spawns a new process each turn. Acceptable for MVP; can upgrade to a persistent local HTTP server or PyO3 embedding later.
+2. **Flutter HTTP target:** Defaults to `http://localhost:8000` — expects a dumbo-core HTTP API to be running (desktop app or standalone server). Documented in `apps/mobile/README.md`.
+
+**Why these decisions:**
+- **Tauri v2:** Single Rust backend compiles to macOS `.app`, Windows `.msi`/`.exe`, Linux `.AppImage`. Smaller than Electron, uses system webview.
+- **React + Vite:** Familiar stack for an experienced web/dev freelancer. Fast dev HMR.
+- **Subprocess bridge (Tauri → Python):** No persistent server needed. `dumbo-core` stays a standalone Python package. Easy to debug by running `python -m dumbo` separately.
+- **HTTP bridge (Flutter → Python):** Mobile can't easily shell out to Python. HTTP is the natural cross-language boundary. The desktop sync API (`packages/sync`) or a lightweight dumbo-core HTTP server fills this role.
+- **Mock-first everywhere:** Both apps work without a real LLM installed — they show "mock mode" indicators so users know when to configure a real model.
+
+**Tests / smoke test results:**
+- Not yet compiled — user needs `cargo install tauri-cli`, `flutter pub get`, `flutter run`
+- Python side verified: `python -m pytest tests/` → 2/2 passed (Entry 6)
+
+**Commit:** pending — will commit with all app files
+
+---
+
 ## How to Use This Log
 
 | To find... | Look at... |

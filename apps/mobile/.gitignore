@@ -1,0 +1,14 @@
+.dart_tool/
+.build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.imap
+.idea/
+.DS_Store
+build/
+android/app/release/
+android/key.properties
+ios/.symlinks
+ios/Flutter/App.framework
+ios/Flutter/Generated.xcconfig
+ios/Flutter/Flutter.app
