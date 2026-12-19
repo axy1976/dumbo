@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -32,8 +33,11 @@ class MemoryStore:
     def __init__(self, db_path: str = "~/.dumbo/memory.db", embedding_model: str = "all-MiniLM-L6-v2") -> None:
         self.db_path = Path(db_path).expanduser()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(self.db_path))
+        # check_same_thread=False allows the connection to be used across threads
+        # (needed for FastAPI sidecar which runs endpoints in a thread pool)
+        self.conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
+        self._lock = threading.Lock()  # thread-safe access to SQLite
         self._embedding_model = None
         self._embedding_model_name = embedding_model
         self._init_schema()
@@ -83,18 +87,19 @@ class MemoryStore:
         except ModuleNotFoundError:
             pass  # vector search falls back to keyword/tier filtering
 
-        self.conn.execute(
-            "INSERT INTO memories (id, tier, content, embedding, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (
-                item.id,
-                item.tier,
-                item.content,
-                None,  # store as JSON for simplicity without sqlite-vec extension
-                json.dumps(item.metadata),
-                item.created_at,
-            ),
-        )
-        self.conn.commit()
+        with self._lock:
+            self.conn.execute(
+                "INSERT INTO memories (id, tier, content, embedding, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    item.id,
+                    item.tier,
+                    item.content,
+                    None,  # store as JSON for simplicity without sqlite-vec extension
+                    json.dumps(item.metadata),
+                    item.created_at,
+                ),
+            )
+            self.conn.commit()
         return item
 
     def search(self, query: str, tier: str | None = None, top_k: int = 5) -> list[MemoryItem]:
@@ -114,7 +119,8 @@ class MemoryStore:
         q += " ORDER BY created_at DESC LIMIT ?"
         params.append(top_k)
 
-        rows = self.conn.execute(q, params).fetchall()
+        with self._lock:
+            rows = self.conn.execute(q, params).fetchall()
         return [
             MemoryItem(
                 id=r["id"],
@@ -127,10 +133,11 @@ class MemoryStore:
         ]
 
     def get_recent(self, tier: str = "working", limit: int = 10) -> list[MemoryItem]:
-        rows = self.conn.execute(
-            "SELECT id, tier, content, metadata, created_at FROM memories WHERE tier = ? ORDER BY created_at DESC LIMIT ?",
-            (tier, limit),
-        ).fetchall()
+        with self._lock:
+            rows = self.conn.execute(
+                "SELECT id, tier, content, metadata, created_at FROM memories WHERE tier = ? ORDER BY created_at DESC LIMIT ?",
+                (tier, limit),
+            ).fetchall()
         return [
             MemoryItem(
                 id=r["id"],
@@ -143,4 +150,5 @@ class MemoryStore:
         ]
 
     def close(self) -> None:
-        self.conn.close()
+        with self._lock:
+            self.conn.close()
