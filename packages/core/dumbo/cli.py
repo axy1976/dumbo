@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import json
 import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
 from dumbo.agent import DumboAgent
-from dumbo.config import DumboConfig
+from dumbo.config import DumboConfig, RECOMMENDED_MODELS, TTS_BACKENDS
 
 app = typer.Typer(help="Dumbo — your local second brain.")
 console = Console()
@@ -149,8 +150,64 @@ def config() -> None:
     console.print(f"Memory DB: {cfg.memory.db_path}")
     console.print(f"Emotions: {cfg.emotion.enabled}")
     console.print(f"STT: {cfg.voice.stt_provider}")
-    console.print(f"TTS: {cfg.voice.tts_provider}")
+    console.print(f"TTS: {cfg.voice.tts_provider} (voice: {cfg.voice.kokoro_voice})")
     console.print(f"Reference voice: {cfg.voice.reference_voice_wav}")
+
+
+@app.command()
+def models() -> None:
+    """List recommended free local models for Dumbo."""
+    console.print(Panel.fit("📦 Recommended Local Models (All Free)", title="Dumbo Models"))
+
+    console.print("\n[bold]LLM Models:[/bold]")
+    for name, info in RECOMMENDED_MODELS.items():
+        console.print(
+            f"  • {name}: {info['size_mb']} MB, {info['quant']}, "
+            f"~{info['ram_min_gb']} GB RAM — {info['note']}"
+        )
+
+    console.print("\n[bold]TTS Backends:[/bold]")
+    for name, info in TTS_BACKENDS.items():
+        clone = " (voice cloning)" if info["voice_cloning"] else ""
+        console.print(
+            f"  • {name}: {info['size_mb']} MB, {info['license']}{clone} — {info['note']}"
+        )
+
+
+@app.command()
+def mcp(
+    list_servers: bool = typer.Option(False, "--list", "-l", help="List configured MCP servers"),
+    config_path: str | None = typer.Option(None, "--config", "-c", help="Path to MCP config JSON"),
+) -> None:
+    """Manage MCP (Model Context Protocol) server connections."""
+    client = MCPClient(config_path)
+
+    if list_servers:
+        servers = client.list_servers()
+        if servers:
+            console.print("[bold]Configured MCP servers:[/bold]")
+            for name in servers:
+                server = client.servers[name]
+                status = "enabled" if server.enabled else "disabled"
+                console.print(f"  • {name} ({status}): {server.command} {' '.join(server.args)}")
+                if server.tools:
+                    for tool in server.tools:
+                        console.print(f"      - {tool.name}: {tool.description}")
+        else:
+            console.print("No MCP servers configured. Create ~/.dumbo/mcp.json")
+        return
+
+    console.print("MCP client ready. Use --list to see configured servers.")
+    console.print("Example ~/.dumbo/mcp.json:")
+    console.print(json.dumps({
+        "mcpServers": {
+            "filesystem": {
+                "command": "npx",
+                "args": ["@modelcontextprotocol/server-filesystem", "/Users/axyzpro/Documents"],
+                "enabled": True
+            }
+        }
+    }, indent=2))
 
 
 if __name__ == "__main__":

@@ -25,22 +25,56 @@ class LLMConfig:
 
 RECOMMENDED_MODELS = {
     "llama-3.2-1b": {
-        "size_mb": 700,
+        "size_mb": 800,
         "quant": "Q4_K_M",
         "ram_min_gb": 4,
-        "note": "Best lightweight default. Runs well on CPU.",
+        "note": "Fastest, simplest tasks. Runs well on CPU.",
     },
-    "phi-3.5-mini": {
-        "size_mb": 2200,
+    "qwen3.5-4b": {
+        "size_mb": 3300,
         "quant": "Q4_K_M",
-        "ram_min_gb": 6,
-        "note": "Strong reasoning, still CPU-friendly.",
+        "ram_min_gb": 8,
+        "note": "Best all-round CPU chat. Apache 2.0.",
     },
-    "gemma-2-2b": {
-        "size_mb": 1500,
+    "gemma-4-e2b": {
+        "size_mb": 4600,
         "quant": "Q4_K_M",
-        "ram_min_gb": 5,
-        "note": "Good balance of size and capability.",
+        "ram_min_gb": 8,
+        "note": "Best balance of speed and quality. Apache 2.0.",
+    },
+    "phi-4-mini": {
+        "size_mb": 2500,
+        "quant": "Q4_K_M",
+        "ram_min_gb": 8,
+        "note": "Maths, code, reasoning. MIT licensed.",
+    },
+}
+
+# TTS backends (all free, CPU-compatible)
+TTS_BACKENDS = {
+    "kokoro": {
+        "size_mb": 327,
+        "license": "Apache 2.0",
+        "voice_cloning": False,
+        "note": "Best quality + permissive license. 82M parameters.",
+    },
+    "piper": {
+        "size_mb": 100,
+        "license": "GPL-3.0",
+        "voice_cloning": False,
+        "note": "Fastest, smallest. Train your own voice.",
+    },
+    "qwen3-tts": {
+        "size_mb": 2000,
+        "license": "Apache 2.0",
+        "voice_cloning": True,
+        "note": "3-20s reference clone. Multilingual.",
+    },
+    "chatterbox": {
+        "size_mb": 100,
+        "license": "MIT",
+        "voice_cloning": True,
+        "note": "Zero-shot cloning. MIT licensed.",
     },
 }
 
@@ -61,14 +95,16 @@ class EmotionConfig:
 @dataclass
 class VoiceConfig:
     stt_provider: str = os.getenv("DUMBO_STT_PROVIDER", "whisper-local")
-    tts_provider: str = os.getenv("DUMBO_TTS_PROVIDER", "mock")
+    tts_provider: str = os.getenv("DUMBO_TTS_PROVIDER", "kokoro")
     tts_model_path: str | None = os.getenv("DUMBO_TTS_MODEL_PATH")
-    voice_id: str = os.getenv("DUMBO_VOICE_ID", "default")
-    # Path to your prepared reference voice WAV (used by XTTS/Piper zero-shot)
+    voice_id: str = os.getenv("DUMBO_VOICE_ID", "af_bella")
+    # Path to your prepared reference voice WAV (used by Qwen3-TTS/Chatterbox/XTTS voice cloning)
     reference_voice_wav: str | None = os.getenv(
         "DUMBO_REFERENCE_VOICE_WAV",
         str(Path("~/.dumbo/voice/reference.wav").expanduser()),
     )
+    # Kokoro voice preset (af_bella, af_sarah, am_adam, etc.)
+    kokoro_voice: str = os.getenv("DUMBO_KOKORO_VOICE", "af_bella")
 
 
 @dataclass
