@@ -13,12 +13,16 @@ dependencies = [
     "rich>=13.7.0",
     "python-dotenv>=1.0.0",
     "loguru>=0.7.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
 ]
 
 [project.optional-dependencies]
 mlx = ["mlx-lm>=0.12.0"]
 whisper = ["faster-whisper>=1.0.0"]
 tts = ["piper-tts>=0.1.0"]
+kokoro = ["kokoro>=0.9.0"]
+sidecar = ["fastapi>=0.115.0", "uvicorn>=0.30.0"]
 dev = ["pytest>=8.0.0", "ruff>=0.6.0", "black>=24.0.0"]
 
 [build-system]

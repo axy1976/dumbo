@@ -1,6 +1,122 @@
 use serde::{Deserialize, Serialize};
-use std::process::{Command, Stdio};
+use std::collections::HashMap;
+use std::process::{Command, Stdio, Child};
 use std::io::{BufRead, BufReader, Write};
+use std::sync::Mutex;
+use once_cell::sync::Lazy;
+use tauri::AppHandle;
+
+/// Global sidecar manager — one persistent Python process per app instance.
+/// Replaces the old subprocess-per-call pattern (which had 10-14s model load tax).
+static SIDECAR: Lazy<Mutex<Option<Sidecar>>> = Lazy::new(|| Mutex::new(None));
+
+struct Sidecar {
+    child: Child,
+    port: u16,
+    base_url: String,
+}
+
+/// Find a free TCP port on localhost.
+fn find_free_port() -> Result<u16, String> {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| format!("failed to bind socket: {}", e))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    drop(listener);
+    Ok(port)
+}
+
+/// Start the Python dumbo-core sidecar as a persistent HTTP server.
+fn start_sidecar() -> Result<Sidecar, String> {
+    let port = find_free_port()?;
+
+    // Find the Python executable (venv or system).
+    let python = std::env::var("DUMBO_PYTHON")
+        .unwrap_or_else(|_| "python3".to_string());
+
+    // Path to dumbo-core directory.
+    let module_dir = std::env::var("DUMBO_MODULE_DIR")
+        .unwrap_or_else(|_| "packages/core".to_string());
+
+    // Start the Python sidecar HTTP server.
+    let mut child = Command::new(&python)
+        .current_dir(&module_dir)
+        .arg("-m")
+        .arg("dumbo.sidecar")
+        .arg("--port")
+        .arg(port.to_string())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("failed to spawn sidecar {}: {}", python, e))?;
+
+    // Read stdout/stderr in background threads to prevent pipe deadlock.
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let _stdout_thread = std::thread::spawn(move || {
+        let reader = BufReader::new(stdout);
+        for line in reader.lines() {
+            if let Ok(l) = line {
+                tracing::debug!("[sidecar stdout] {}", l);
+            }
+        }
+    });
+
+    let stderr = child.stderr.take().ok_or("no stderr")?;
+    let _stderr_thread = std::thread::spawn(move || {
+        let reader = BufReader::new(stderr);
+        for line in reader.lines() {
+            if let Ok(l) = line {
+                tracing::warn!("[sidecar stderr] {}", l);
+            }
+        }
+    });
+
+    let base_url = format!("http://127.0.0.1:{}", port);
+
+    // Wait for the sidecar to be ready (poll /health).
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(2))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let mut ready = false;
+    for _ in 0..120 {
+        // Give the process a moment to start.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+
+        // Check if the process has exited.
+        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            return Err("sidecar exited during startup".to_string());
+        }
+
+        match client.get(&format!("{}/health", base_url)).send() {
+            Ok(resp) if resp.status().is_success() => {
+                ready = true;
+                break;
+            }
+            _ => {} // not ready yet
+        }
+    }
+
+    if !ready {
+        let _ = child.kill();
+        return Err("sidecar did not become ready within 60s".to_string());
+    }
+
+    Ok(Sidecar { child, port, base_url })
+}
+
+/// Get or start the global sidecar.
+fn get_sidecar() -> Result<String, String> {
+    let mut guard = SIDECAR.lock().map_err(|e| e.to_string())?;
+    if let Some(ref sidecar) = *guard {
+        return Ok(sidecar.base_url.clone());
+    }
+
+    let sidecar = start_sidecar()?;
+    let base_url = sidecar.base_url.clone();
+    *guard = Some(sidecar);
+    Ok(base_url)
+}
 
 #[derive(Debug, Serialize)]
 struct DumboConfigResponse {
@@ -11,6 +127,7 @@ struct DumboConfigResponse {
     stt_provider: String,
     tts_provider: String,
     reference_voice: Option<String>,
+    kokoro_voice: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -24,7 +141,6 @@ struct ChatOutput {
     emotion: EmotionState,
     memories_used: Vec<String>,
     fallback: bool,
-    audio_path: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -38,12 +154,14 @@ struct EmotionState {
 struct SpeakInput {
     text: String,
     provider: Option<String>,
+    voice: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 struct SpeakOutput {
     audio_path: Option<String>,
     provider: String,
+    duration_seconds: Option<f64>,
     fallback: bool,
 }
 
@@ -61,277 +179,6 @@ struct VoiceOutput {
     memories_used: Vec<String>,
     fallback: bool,
     audio_path: Option<String>,
-}
-
-/// Find the dumbo-core Python executable.
-/// Looks for a venv at packages/core/.venv relative to the app,
-/// or falls back to system `python3`.
-fn dumbo_python() -> String {
-    // Check common locations relative to the executable
-    let candidates = [
-        "../../packages/core/.venv/bin/python",
-        "../../packages/core/.venv/bin/python3",
-        "../packages/core/.venv/bin/python",
-        "../packages/core/.venv/bin/python3",
-    ];
-    for c in &candidates {
-        if std::path::Path::new(c).exists() {
-            return c.to_string();
-        }
-    }
-    "python3".to_string()
-}
-
-/// Path to the dumbo module entry point.
-fn dumbo_module_dir() -> String {
-    let candidates = [
-        "../../packages/core",
-        "../packages/core",
-        "packages/core",
-    ];
-    for c in &candidates {
-        if std::path::Path::new(c).exists() {
-            return c.to_string();
-        }
-    }
-    "packages/core".to_string()
-}
-
-/// Run a Python module command and capture stdout as a String.
-fn run_dumbo_python(args: &[&str]) -> Result<String, String> {
-    let python = dumbo_python();
-    let module_dir = dumbo_module_dir();
-
-    let mut cmd = Command::new(&python);
-    cmd.current_dir(&module_dir)
-       .stdout(Stdio::piped())
-       .stderr(Stdio::piped())
-       .stdin(Stdio::piped());
-
-    for a in args {
-        cmd.arg(a);
-    }
-
-    let mut child = cmd.spawn().map_err(|e| format!("failed to spawn {}: {}", python, e))?;
-
-    // Feed stdin if we have input (for chat pipe mode)
-    // ... (left as stdio for future pipe-based input)
-
-    let stdout = child.stdout.take().ok_or("no stdout")?;
-    let reader = BufReader::new(stdout);
-    let output: Result<String, _> = reader.lines().collect();
-
-    let status = child.wait().map_err(|e| e.to_string())?;
-    let out = output.map_err(|e| e.to_string())?;
-
-    if status.success() {
-        Ok(out.trim().to_string())
-    } else {
-        Err(format!("dumbo exited with status {}", status))
-    }
-}
-
-#[tauri::command]
-fn dumbo_config() -> Result<DumboConfigResponse, String> {
-    // Read config by invoking the mock config command
-    let out = run_dumbo_python(&["-m", "dumbo", "config"])?;
-    // Parse simple key: value lines from CLI output
-    let mut provider = "mock".to_string();
-    let mut model_path: Option<String> = None;
-    let mut memory_db = String::new();
-    let mut emotions = false;
-    let mut stt_provider = "mock".to_string();
-    let mut tts_provider = "mock".to_string();
-    let mut reference_voice: Option<String> = None;
-
-    for line in out.lines() {
-        if let Some(rest) = line.strip_prefix("LLM: ") {
-            provider = rest.split_whitespace().next().unwrap_or("mock").to_string();
-        } else if let Some(rest) = line.strip_prefix("Memory DB: ") {
-            memory_db = rest.to_string();
-        } else if let Some(rest) = line.strip_prefix("Emotions: ") {
-            emotions = rest.trim() == "1" || rest.trim().to_lowercase() == "true";
-        } else if let Some(rest) = line.strip_prefix("STT: ") {
-            stt_provider = rest.to_string();
-        } else if let Some(rest) = line.strip_prefix("TTS: ") {
-            tts_provider = rest.to_string();
-        } else if let Some(rest) = line.strip_prefix("Reference voice: ") {
-            reference_voice = Some(rest.to_string());
-        }
-    }
-
-    Ok(DumboConfigResponse {
-        provider,
-        model_path,
-        memory_db,
-        emotions,
-        stt_provider,
-        tts_provider,
-        reference_voice,
-    })
-}
-
-#[tauri::command]
-fn dumbo_chat(input: ChatInput) -> Result<ChatOutput, String> {
-    // For MVP, delegate to a local Python HTTP server or subprocess.
-    // Here we spawn `python -m dumbo chat` non-interactively is not supported
-    // by the CLI, so we instead call a small inline Python snippet.
-    let python = dumbo_python();
-    let module_dir = dumbo_module_dir();
-
-    let script = format!(
-        r#"
-import json, sys
-sys.path.insert(0, ".")
-from dumbo.config import DumboConfig
-from dumbo.agent import DumboAgent
-
-cfg = DumboConfig()
-cfg.llm.provider = "mock"
-agent = DumboAgent(cfg)
-result = agent.chat({msg:!r})
-print(json.dumps({{
-    "response": result.response,
-    "emotion": {{
-        "valence": result.emotion.valence,
-        "arousal": result.emotion.arousal,
-        "dominance": result.emotion.dominance,
-    }},
-    "memories_used": result.memories_used,
-    "fallback": result.fallback,
-}}))
-agent.close()
-"#,
-        msg = input.message
-    );
-
-    let mut cmd = Command::new(&python);
-    cmd.current_dir(&module_dir)
-       .arg("-c")
-       .arg(&script)
-       .stdout(Stdio::piped())
-       .stderr(Stdio::piped());
-
-    let mut child = cmd.spawn().map_err(|e| format!("spawn error: {}", e))?;
-    let stdout = child.stdout.take().ok_or("no stdout")?;
-    let reader = BufReader::new(stdout);
-    let output: Result<String, _> = reader.lines().collect();
-    let status = child.wait().map_err(|e| e.to_string())?;
-    let out = output.map_err(|e| e.to_string())?;
-
-    if !status.success() {
-        let stderr: String = child.stderr.take().ok_or("no stderr")?;
-        let _ = BufReader::new(stderr.as_bytes()).lines().collect::<Result<Vec<_>, _>>();
-        return Err(format!("dumbo chat failed: {}", out));
-    }
-
-    let parsed: ChatOutput = serde_json::from_str(out.trim())
-        .map_err(|e| format!("json parse error: {}", e))?;
-    Ok(parsed)
-}
-
-#[tauri::command]
-fn dumbo_speak(input: SpeakInput) -> Result<SpeakOutput, String> {
-    let python = dumbo_python();
-    let module_dir = dumbo_module_dir();
-
-    let script = format!(
-        r#"
-import json, sys
-sys.path.insert(0, ".")
-from dumbo.tts import create_tts
-
-provider = {provider:!r}
-tts = create_tts(provider)
-result = tts.synthesize({text:!r}, "/tmp/dumbo_spoke.wav")
-print(json.dumps({{
-    "audio_path": result.audio_path,
-    "provider": result.provider,
-    "fallback": result.fallback,
-}}))
-"#,
-        provider = input.provider.unwrap_or_else(|| "mock".to_string()),
-        text = input.text
-    );
-
-    let mut cmd = Command::new(&python);
-    cmd.current_dir(&module_dir)
-       .arg("-c")
-       .arg(&script)
-       .stdout(Stdio::piped())
-       .stderr(Stdio::piped());
-
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let stdout = child.stdout.take().ok_or("no stdout")?;
-    let reader = BufReader::new(stdout);
-    let output: Result<String, _> = reader.lines().collect();
-    let status = child.wait().map_err(|e| e.to_string())?;
-    let out = output.map_err(|e| e.to_string())?;
-
-    if !status.success() {
-        return Err(format!("dumbo speak failed: {}", out));
-    }
-
-    let parsed: SpeakOutput = serde_json::from_str(out.trim())
-        .map_err(|e| format!("json parse error: {}", e))?;
-    Ok(parsed)
-}
-
-#[tauri::command]
-fn dumbo_voice(input: VoiceInput) -> Result<VoiceOutput, String> {
-    let python = dumbo_python();
-    let module_dir = dumbo_module_dir();
-
-    let output = input.output.unwrap_or_else(|| "/tmp/dumbo_response.wav".to_string());
-
-    let script = format!(
-        r#"
-import json, sys
-sys.path.insert(0, ".")
-from dumbo.agent import DumboAgent
-
-cfg = DumboConfig()
-agent = DumboAgent(cfg)
-result = agent.voice_chat({audio:!r}, {output:!r})
-print(json.dumps({{
-    "transcription": result.response,
-    "response": result.response,
-    "emotion": {{
-        "valence": result.emotion.valence,
-        "arousal": result.emotion.arousal,
-        "dominance": result.emotion.dominance,
-    }},
-    "memories_used": result.memories_used,
-    "fallback": result.fallback,
-    "audio_path": result.audio_path,
-}}))
-agent.close()
-"#,
-        audio = input.audio,
-        output = output
-    );
-
-    let mut cmd = Command::new(&python);
-    cmd.current_dir(&module_dir)
-       .arg("-c")
-       .arg(&script)
-       .stdout(Stdio::piped())
-       .stderr(Stdio::piped());
-
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let stdout = child.stdout.take().ok_or("no stdout")?;
-    let reader = BufReader::new(stdout);
-    let output: Result<String, _> = reader.lines().collect();
-    let status = child.wait().map_err(|e| e.to_string())?;
-    let out = output.map_err(|e| e.to_string())?;
-
-    if !status.success() {
-        return Err(format!("dumbo voice failed: {}", out));
-    }
-
-    let parsed: VoiceOutput = serde_json::from_str(out.trim())
-        .map_err(|e| format!("json parse error: {}", e))?;
-    Ok(parsed)
 }
 
 #[derive(Debug, Deserialize)]
@@ -352,53 +199,130 @@ struct AutonomousOutput {
     error: Option<String>,
 }
 
-#[tauri::command]
-fn dumbo_autonomous(input: AutonomousInput) -> Result<AutonomousOutput, String> {
-    let python = dumbo_python();
-    let module_dir = dumbo_module_dir();
+/// HTTP POST JSON to the sidecar and parse the response.
+fn sidecar_post<T: serde::de::DeserializeOwned>(
+    base_url: &str,
+    path: &str,
+    body: &serde_json::Value,
+) -> Result<T, String> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(120))
+        .build()
+        .map_err(|e| e.to_string())?;
 
-    let confirmed = input.confirmed.unwrap_or(false);
-    let explicit_approval = input.explicit_approval.unwrap_or(false);
-    let dry_run = input.dry_run.unwrap_or(false);
+    let resp = client
+        .post(&format!("{}{}", base_url, path))
+        .json(body)
+        .send()
+        .map_err(|e| format!("sidecar request failed: {}", e))?;
 
-    let script = format!(
-        r#"
-import json, sys
-sys.path.insert(0, ".")
-from dumbo.agent import DumboAgent
-
-cfg = DumboConfig()
-agent = DumboAgent(cfg)
-result = agent.autonomous({goal:!r}, confirmed={confirmed}, explicit_approval={explicit_approval}, dry_run={dry_run})
-print(json.dumps(result))
-agent.close()
-"#,
-        goal = input.goal,
-        confirmed = confirmed,
-        explicit_approval = explicit_approval,
-        dry_run = dry_run,
-    );
-
-    let mut cmd = Command::new(&python);
-    cmd.current_dir(&module_dir)
-       .arg("-c")
-       .arg(&script)
-       .stdout(Stdio::piped())
-       .stderr(Stdio::piped());
-
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let stdout = child.stdout.take().ok_or("no stdout")?;
-    let reader = BufReader::new(stdout);
-    let output: Result<String, _> = reader.lines().collect();
-    let status = child.wait().map_err(|e| e.to_string())?;
-    let out = output.map_err(|e| e.to_string())?;
-
-    if !status.success() {
-        return Err(format!("dumbo autonomous failed: {}", out));
+    if !resp.status().is_success() {
+        return Err(format!("sidecar returned HTTP {}", resp.status()));
     }
 
-    let parsed: AutonomousOutput = serde_json::from_str(out.trim())
-        .map_err(|e| format!("json parse error: {}", e))?;
-    Ok(parsed)
+    resp.json::<T>()
+        .map_err(|e| format!("failed to parse sidecar response: {}", e))
 }
 
+/// HTTP GET from the sidecar.
+fn sidecar_get<T: serde::de::DeserializeOwned>(
+    base_url: &str,
+    path: &str,
+) -> Result<T, String> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let resp = client
+        .get(&format!("{}{}", base_url, path))
+        .send()
+        .map_err(|e| format!("sidecar request failed: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("sidecar returned HTTP {}", resp.status()));
+    }
+
+    resp.json::<T>()
+        .map_err(|e| format!("failed to parse sidecar response: {}", e))
+}
+
+#[tauri::command]
+fn dumbo_config() -> Result<DumboConfigResponse, String> {
+    let base_url = get_sidecar()?;
+    let cfg: DumboConfigResponse = sidecar_get(&base_url, "/api/config")?;
+    Ok(cfg)
+}
+
+#[tauri::command]
+fn dumbo_chat(input: ChatInput) -> Result<ChatOutput, String> {
+    let base_url = get_sidecar()?;
+    let body = serde_json::json!({
+        "message": input.message,
+    });
+    let out: ChatOutput = sidecar_post(&base_url, "/api/chat", &body)?;
+    Ok(out)
+}
+
+#[tauri::command]
+fn dumbo_speak(input: SpeakInput) -> Result<SpeakOutput, String> {
+    let base_url = get_sidecar()?;
+    let body = serde_json::json!({
+        "text": input.text,
+        "provider": input.provider,
+        "voice": input.voice,
+    });
+    let out: SpeakOutput = sidecar_post(&base_url, "/api/speak", &body)?;
+    Ok(out)
+}
+
+#[tauri::command]
+fn dumbo_voice(input: VoiceInput) -> Result<VoiceOutput, String> {
+    let base_url = get_sidecar()?;
+    let body = serde_json::json!({
+        "audio": input.audio,
+        "output": input.output,
+    });
+    let out: VoiceOutput = sidecar_post(&base_url, "/api/voice", &body)?;
+    Ok(out)
+}
+
+#[tauri::command]
+fn dumbo_autonomous(input: AutonomousInput) -> Result<AutonomousOutput, String> {
+    let base_url = get_sidecar()?;
+    let body = serde_json::json!({
+        "goal": input.goal,
+        "confirmed": input.confirmed.unwrap_or(false),
+        "explicit_approval": input.explicit_approval.unwrap_or(false),
+        "dry_run": input.dry_run.unwrap_or(false),
+    });
+    let out: AutonomousOutput = sidecar_post(&base_url, "/api/autonomous", &body)?;
+    Ok(out)
+}
+
+#[tauri::command]
+fn dumbo_models() -> Result<Vec<ModelInfo>, String> {
+    let base_url = get_sidecar()?;
+    let out: Vec<ModelInfo> = sidecar_get(&base_url, "/api/models")?;
+    Ok(out)
+}
+
+#[derive(Debug, Serialize)]
+struct ModelInfo {
+    name: String,
+    size_mb: u32,
+    ram_min_gb: u32,
+    license: String,
+    note: String,
+}
+
+/// Shutdown the sidecar when the app closes.
+#[tauri::command]
+fn dumbo_shutdown() -> Result<(), String> {
+    let mut guard = SIDECAR.lock().map_err(|e| e.to_string())?;
+    if let Some(mut sidecar) = guard.take() {
+        let _ = sidecar.child.kill();
+        let _ = sidecar.child.wait();
+    }
+    Ok(())
+}
