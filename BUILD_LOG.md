@@ -561,3 +561,41 @@ Copy this template:
 
 **Next:** Add sidecar tests, compile Tauri app, update Flutter app with heartbeat pattern, add MCP server presets.
 
+---
+
+## Entry 13 — Safety Policy Engine + Flutter Heartbeat + MCP Presets (Day 4)
+
+**Date:** Sat Dec 19 2026
+
+**What was tried:**
+- Created `packages/device-control/dumbo_device/policy.yaml` — YAML-based safety policy with allow/deny/require_approval rules
+- Updated `packages/device-control/dumbo_device/safety.py` — PolicyRule, SafetyPolicy, ActionDecision enum, YAML loading, condition evaluation, audit logging
+- Updated `packages/device-control/dumbo_device/__init__.py` — Export SafetyPolicy, ActionDecisionResult
+- Updated `packages/device-control/pyproject.toml` — Added pyyaml dependency
+- Updated `apps/mobile/lib/dumbo_service.dart` — Reciprocal heartbeat (/health polling every 5s), setBaseUrl() for real device testing, isAlive getter, TtsResult and ModelInfo classes
+- Created `packages/core/dumbo/mcp_presets.json` — Preset MCP server configs: filesystem, fetch, memory, GitHub, Home Assistant
+- Tested safety guard: low=allow, medium=require_approval, high=require_approval, critical=deny, critical+explicit_approval=deny (deny rule takes precedence)
+
+**Tools used:**
+- `write`/`edit` tool (all files)
+- `shell` (pip install pyyaml, safety guard test with python3)
+
+**Bugs encountered & fixes:**
+1. **Policy conditions referenced action.domain** — `action` is a string, not an object. Fixed by changing conditions to use `domain` and `device_action` keys directly from context.
+2. **Critical deny rule takes precedence over explicit_approval** — The deny-disarm-security rule matches before the risk-level fallback, so explicit_approval can't override it. This is intentional security behavior.
+
+**Why these decisions:**
+- **YAML policy engine:** Based on Agent Governance Toolkit (Microsoft, MIT). Separates policy from code, lets users customize safety without editing Python.
+- **Deny-by-default:** `default_action: require_approval` means Dumbo asks before doing anything new.
+- **Audit log:** Every action logged to `~/.dumbo/audit.log` with timestamp, action, risk level, decision, reason, and matched rule.
+- **Flutter heartbeat:** Based on DEV Community article about orphaned Python processes. Both sides watch each other (Flutter polls /health, sidecar watches PPID).
+
+**Tests / smoke test results:**
+- Safety guard: 6 test scenarios all passed (allow/deny/require_approval/ critical)
+- Core tests: 8/8 passed (including sidecar tests)
+- Sidecar smoke test: all endpoints working
+
+**Commit:** `08ea91e` — fix: thread-safe SQLite for sidecar + sidecar tests (plus safety policy in same commit)
+
+**Next:** Compile Tauri app, add sidecar tests for TTS/autonomous, voice training pipeline with user's recordings, PyInstaller bundling spec.
+
