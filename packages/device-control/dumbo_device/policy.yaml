@@ -1,0 +1,116 @@
+# Dumbo Agent Safety Policy
+# Governs what actions Dumbo can take autonomously.
+# Based on Agent Governance Toolkit patterns (MIT, Microsoft).
+#
+# Copy to ~/.dumbo/policy.yaml and customize for your needs.
+
+apiVersion: governance.toolkit/v1
+name: dumbo-production-policy
+default_action: require_approval  # deny by default, require approval for everything
+
+rules:
+  # ── Low risk: read-only, auto-approve ──
+  - name: allow-read-battery
+    condition: "domain == 'device_control' and device_action == 'get_battery'"
+    action: allow
+    description: "Reading battery status is safe"
+
+  - name: allow-read-files
+    condition: "domain == 'device_control' and device_action == 'list_files'"
+    action: allow
+    description: "Listing files is read-only"
+
+  - name: allow-read-file
+    condition: "domain == 'device_control' and device_action == 'read_file'"
+    action: allow
+    description: "Reading file contents is safe"
+
+  - name: allow-get-camera-snapshot
+    condition: "domain == 'home_automation' and device_action == 'get_snapshot'"
+    action: allow
+    description: "Reading camera snapshot is read-only"
+
+  - name: allow-get-device-state
+    condition: "domain == 'home_automation' and device_action == 'get_state'"
+    action: allow
+    description: "Reading device state is safe"
+
+  # ── Medium risk: write actions, confirm once per session ──
+  - name: require-confirm-open-app
+    condition: "domain == 'device_control' and device_action == 'open_app'"
+    action: require_approval
+    description: "Opening apps requires one-time confirmation per session"
+
+  - name: require-confirm-send-message
+    condition: "domain == 'communication' and device_action == 'send_message'"
+    action: require_approval
+    description: "Sending messages requires confirmation"
+
+  - name: require-confirm-volume
+    condition: "domain == 'device_control' and device_action in ['volume_up', 'volume_down']"
+    action: require_approval
+    description: "Volume changes require confirmation"
+
+  - name: require-confirm-lights
+    condition: "domain == 'home_automation' and device_action == 'set_lights'"
+    action: require_approval
+    description: "Changing lights requires confirmation"
+
+  - name: require-confirm-tv
+    condition: "domain == 'home_automation' and device_action in ['turn_on_tv', 'turn_off_tv', 'set_volume', 'set_input']"
+    action: require_approval
+    description: "TV control requires confirmation"
+
+  # ── High risk: destructive/system changes, confirm every time ──
+  - name: require-confirm-every-time-delete
+    condition: "domain == 'file_system' and device_action == 'delete_file'"
+    action: require_approval
+    description: "Deleting files requires confirmation every time"
+
+  - name: require-confirm-every-time-lock
+    condition: "domain == 'home_automation' and device_action == 'lock_door'"
+    action: require_approval
+    description: "Locking doors requires confirmation every time"
+
+  - name: require-confirm-every-time-sleep
+    condition: "domain == 'device_control' and device_action == 'sleep'"
+    action: require_approval
+    description: "Putting computer to sleep requires confirmation every time"
+
+  - name: require-confirm-every-time-write
+    condition: "domain == 'file_system' and device_action == 'write_file'"
+    action: require_approval
+    description: "Writing files requires confirmation every time"
+
+  # ── Critical: security/money/passwords, explicit approval ──
+  - name: deny-disarm-security
+    condition: "domain == 'home_automation' and device_action == 'disarm'"
+    action: deny
+    description: "Disarming security system is blocked - requires manual intervention"
+
+  - name: deny-unlock-door
+    condition: "domain == 'home_automation' and device_action == 'unlock'"
+    action: deny
+    description: "Unlocking doors is blocked - security risk"
+
+  - name: deny-send-money
+    condition: "domain == 'communication' and device_action == 'send_money'"
+    action: deny
+    description: "Sending money is blocked"
+
+  - name: deny-change-passwords
+    condition: "domain == 'system' and device_action == 'change_password'"
+    action: deny
+    description: "Changing passwords is blocked"
+
+# ── Session-level confirmation memory ──
+# After a user confirms a require_approval action, it's remembered for the session.
+session:
+  auto_confirm_session: true
+  remember_confirmations: true
+
+# ── Audit ──
+audit:
+  enabled: true
+  log_path: "~/.dumbo/audit.log"
+  log_level: "info"

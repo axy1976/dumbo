@@ -1,0 +1,41 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/Users/axyzpro/Documents"],
+      "enabled": true,
+      "description": "Local file system access"
+    },
+    "fetch": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-fetch"],
+      "enabled": true,
+      "description": "Web page fetching and text extraction"
+    },
+    "memory": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-memory"],
+      "enabled": true,
+      "description": "Knowledge graph memory"
+    },
+    "github": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "enabled": false,
+      "description": "GitHub integration (requires GITHUB_TOKEN)",
+      "env": {
+        "GITHUB_TOKEN": "your_github_token_here"
+      }
+    },
+    "home-assistant": {
+      "command": "python",
+      "args": ["-m", "ha_mcp_client"],
+      "enabled": false,
+      "description": "Home Assistant smart home control (requires Home Assistant)",
+      "env": {
+        "HA_URL": "http://homeassistant.local:8123",
+        "HA_TOKEN": "your_long_lived_access_token"
+      }
+    }
+  }
+}

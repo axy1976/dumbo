@@ -10,6 +10,7 @@ dependencies = [
     "dbus-python>=1.2.0; sys_platform == 'linux'",
     "pyautogui>=0.9.54",
     "pydantic>=2.7.0",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
