@@ -358,6 +358,60 @@
 
 **Next planned entry:** Write tests for device-control and autonomous agent, add Matter/Thread device discovery, compile Tauri + Flutter apps.
 
+**Date:** Sat Dec 19 2026
+
+**What was tried:**
+- Researched current market landscape (9 second-brain competitors, 6 TTS engines, 9 agent frameworks, 10+ LLM models)
+- Created `MARKET_POSITION.md` — competitive analysis showing Dumbo's unique differentiator (autonomous agent + device control + smart home, not just memory)
+- Created `ARCHITECTURE.md` rewrite — best free stack: Llama 3.2 1B Q4_K_M, Kokoro-82M TTS, faster-whisper STT, all CPU-compatible
+- Updated `packages/core/dumbo/config.py`:
+  - 4 LLM models: Llama 3.2 1B (800MB), Qwen3.5 4B (3.3GB), Gemma 4 E2B (4.6GB), Phi-4-mini (2.5GB)
+  - 4 TTS backends: Kokoro-82M (Apache 2.0, 327MB), Piper (GPL-3.0, 100MB), Qwen3-TTS (Apache 2.0, cloning), Chatterbox (MIT, cloning)
+  - Default TTS changed from mock → kokoro (best free quality + permissive license)
+- Updated `packages/core/dumbo/tts.py`:
+  - Added KokoroTTS (Kokoro-82M, Apache 2.0, preset voices, no cloning)
+  - Added Qwen3TTS (voice cloning from 3-20s reference, Apache 2.0)
+  - Added ChatterboxTTS (zero-shot cloning, MIT license)
+  - Kept XTTSv2 with non-commercial warning
+  - Updated create_tts() factory
+- Created `packages/core/dumbo/mcp.py` — MCP client for connecting to any MCP server (filesystem, GitHub, Slack, Home Assistant, etc.)
+  - stdio transport, JSON-RPC 2.0, tool introspection, call_tool, audit-friendly
+- Updated `packages/core/dumbo/cli.py`:
+  - Added `models` command — lists all recommended free models/TTS backends
+  - Added `mcp` command — lists configured MCP servers, shows example config
+  - Updated `config` and `speak` commands for new TTS options
+- Updated `packages/core/dumbo/__init__.py` — exports MCPClient, MCPServer, MCPTool, RECOMMENDED_MODELS, TTS_BACKENDS
+- Updated `packages/voice/pipeline.yaml` — added TTS backend options
+
+**Tools used:**
+- `write`/`edit` tool (all files)
+- `webfetch` (Hacker News for top story)
+- `websearch` (5 searches: second-brain repos, LLM models, TTS models, agent frameworks)
+- `shell` (git commit, pytest, `python -m dumbo models`)
+
+**Bugs encountered & fixes:**
+1. **Duplicate @dataclass decorator in mcp.py** — fixed by removing duplicate
+2. **__init__.py import mismatch** — current file didn't import DumboConfig from config; fixed the oldString to match actual content
+
+**Why these decisions:**
+- **Kokoro-82M as default TTS:** Apache 2.0 license (commercial OK), 327 MB, natural voice, runs on CPU. Best free quality.
+- **Llama 3.2 1B as default LLM:** User already has the file, 800 MB, CPU-only, fast enough for simple tasks.
+- **MCP client included:** MCP is the emerging standard for connecting AI agents to tools. Dumbo can now connect to any MCP server without custom code.
+- **All resources free/commercial-use:** No GPL for default stack (Kokoro=Apache, Llama=Community, faster-whisper=MIT). Piper=GPL-3.0 is optional.
+
+**Tests / smoke test results:**
+- Core tests: 2/2 passed
+- `python -m dumbo models`: works, shows all 4 LLM models + 4 TTS backends
+- `python -m dumbo config`: works, shows new kokoro voice setting
+
+**Commit:** `03ae7a2` — feat: best free resource stack + MCP + Kokoro TTS + model options
+
+**Next:** Add tests for device-control, autonomous agent, MCP client; compile Tauri + Flutter apps; voice training pipeline with user's recordings.
+
+---
+
+## Entry 11 — Best Free Resource Stack + MCP + Kokoro TTS (Day 4)
+
 ---
 
 ## Entry 10 — User Configuration Updates (Day 4)
