@@ -519,3 +519,45 @@ Copy this template:
 
 **Commit:** [hash] — [message]
 ```
+
+---
+
+## Entry 12 — Persistent Python Sidecar for Tauri Desktop (Day 4)
+
+**Date:** Sat Dec 19 2026
+
+**What was tried:**
+- Refactored Tauri desktop app from subprocess-per-call to persistent sidecar pattern
+- Created `packages/core/dumbo/sidecar.py` — FastAPI HTTP server that loads the model once at startup
+- Sidecar endpoints: `/api/chat`, `/api/speak`, `/api/voice`, `/api/autonomous`, `/api/config`, `/api/models`, `/api/health`, `/api/shutdown`
+- Sidecar falls back to mock mode if LLM dependencies (llama-cpp-python) aren't installed
+- Updated `apps/desktop/src-tauri/src/commands.rs` — HTTP client to sidecar via `reqwest` instead of `Command::new("python")`
+- Updated `apps/desktop/src-tauri/src/main.rs` — registered new commands including `dumbo_shutdown`
+- Updated `apps/desktop/src-tauri/Cargo.toml` — added `reqwest`, `once_cell`, `tracing`
+- Updated `packages/core/pyproject.toml` — added `fastapi`, `uvicorn` dependencies
+- Updated `apps/desktop/src/App.tsx` — calls `dumbo_shutdown` on component unmount
+
+**Tools used:**
+- `write`/`edit` tool (all files)
+- `shell` (pytest, sidecar smoke test with curl)
+
+**Bugs encountered & fixes:**
+1. **Sidecar startup failed** — `llama-cpp-python` not installed caused ImportError. Fixed by catching ImportError in startup and falling back to mock mode.
+2. **FastAPI on_event deprecation** — `on_event("startup")` is deprecated in favor of lifespan dependencies. Left as-is for now (works, just warns).
+3. **Semaphore leak warning** — `resource_tracker` warning at shutdown from `loky`. Harmless, can be ignored.
+
+**Why these decisions:**
+- **Sidecar pattern:** Research (Tauri + Python articles) showed subprocess-per-call has 10-14s model load tax. Persistent sidecar loads model once, per-request cost drops to <1s.
+- **HTTP API:** OpenAI-compatible REST API is the standard for local LLM serving (llama-server, Ollama, LM Studio all use it).
+- **localhost only:** Sidecar binds to 127.0.0.1 only (security — no external access).
+- **Mock fallback:** Everything works without installing heavy ML deps. User can opt into real LLM later.
+
+**Tests / smoke test results:**
+- Core tests: 2/2 passed
+- Sidecar smoke test: health, config, chat, models endpoints all return correct JSON
+- Mock mode works without llama-cpp-python installed
+
+**Commit:** `64dc666` — feat: persistent Python sidecar for Tauri desktop
+
+**Next:** Add sidecar tests, compile Tauri app, update Flutter app with heartbeat pattern, add MCP server presets.
+

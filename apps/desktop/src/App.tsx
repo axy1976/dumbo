@@ -21,6 +21,13 @@ export default function App() {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Shut down the sidecar when the component unmounts
+  useEffect(() => {
+    return () => {
+      invoke('dumbo_shutdown').catch(console.error);
+    };
+  }, []);
+
   const checkConfig = async () => {
     try {
       const cfg = await invoke<string>('dumbo_config');
