@@ -56,10 +56,11 @@ class LlamaCppLLM(BaseLLM):
                 "llama-cpp-python not installed. Run: pip install llama-cpp-python"
             ) from exc
 
+        llm_cfg = config.llm
         self.llm = Llama(
-            model_path=config.model_path,
-            n_ctx=config.n_ctx,
-            n_gpu_layers=config.n_gpu_layers,
+            model_path=llm_cfg.model_path,
+            n_ctx=llm_cfg.n_ctx,
+            n_gpu_layers=llm_cfg.n_gpu_layers,
             verbose=False,
         )
         self.config = config
@@ -68,13 +69,13 @@ class LlamaCppLLM(BaseLLM):
         prompt = f"system: {system_prompt}\nuser: {user_prompt}\nassistant:"
         result = self.llm(
             prompt,
-            max_tokens=kwargs.get("max_tokens", self.config.max_tokens),
-            temperature=kwargs.get("temperature", self.config.temperature),
+            max_tokens=kwargs.get("max_tokens", self.config.llm.max_tokens),
+            temperature=kwargs.get("temperature", self.config.llm.temperature),
             stop=["\nuser:", "\nsystem:"],
         )
         return LLMResponse(
             text=result["choices"][0]["text"].strip(),
-            model=self.config.model_path or "llama-cpp",
+            model=self.config.llm.model_path or "llama-cpp",
             tokens_used=result.get("usage", {}).get("total_tokens"),
         )
 
@@ -90,7 +91,8 @@ class MLXLLM(BaseLLM):
                 "mlx-lm not installed. Run: pip install mlx-lm"
             ) from exc
 
-        self.model, self.tokenizer = load(config.model_path or "mlx-community/Llama-3.2-3B-Instruct-4bit")
+        llm_cfg = config.llm
+        self.model, self.tokenizer = load(llm_cfg.model_path or "mlx-community/Llama-3.2-3B-Instruct-4bit")
         self.generate_fn = generate
         self.config = config
 
@@ -101,8 +103,8 @@ class MLXLLM(BaseLLM):
             self.tokenizer,
             prompt=prompt,
             verbose=False,
-            max_tokens=kwargs.get("max_tokens", self.config.max_tokens),
-            temp=kwargs.get("temperature", self.config.temperature),
+            max_tokens=kwargs.get("max_tokens", self.config.llm.max_tokens),
+            temp=kwargs.get("temperature", self.config.llm.temperature),
         )
         return LLMResponse(text=response, model="mlx", tokens_used=None)
 
