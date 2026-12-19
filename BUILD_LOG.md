@@ -599,3 +599,40 @@ Copy this template:
 
 **Next:** Compile Tauri app, add sidecar tests for TTS/autonomous, voice training pipeline with user's recordings, PyInstaller bundling spec.
 
+---
+
+## Entry 14 — Tauri CLI Fix + Real LLM Working (Day 4)
+
+**Date:** Sat Dec 19 2026
+
+**What was tried:**
+- User tried `cargo install tauri-cli` → got v2.13.1 which has a build bug with `minisign-0.10.1` (`generate_encrypted_keypair` takes 2 args, code supplies 1)
+- Fixed by installing `cargo install tauri-cli --version 2.12.0` — compiles successfully
+- User tried `pip3 install kokoro`/`llama-cpp-python` → got "externally-managed-environment" error (PEP 668)
+- Fixed by using the venv: `source packages/core/.venv/bin/activate && pip install llama-cpp-python`
+- Fixed `packages/core/dumbo/llm.py` — `LlamaCppLLM` and `MLXLLM` were accessing `config.model_path` directly, but these are nested under `config.llm.model_path`
+- Real llama-3.2-1b GGUF model now loads and responds via sidecar with `fallback: false`
+
+**Tools used:**
+- `shell` (cargo install tauri-cli --version 2.12.0, pip install llama-cpp-python, sidecar smoke test)
+- `edit` tool (llm.py config attribute access fix)
+
+**Bugs encountered & fixes:**
+1. **tauri-cli v2.13.1 build error** — `minisign-0.10.1` API changed. Fixed by pinning to v2.12.0 which compiles cleanly.
+2. **pip externally-managed-environment** — macOS system Python blocks system-wide installs. Fixed by using the venv at `packages/core/.venv/`.
+3. **llm.py AttributeError** — `config.model_path` doesn't exist; it's `config.llm.model_path`. Fixed both `LlamaCppLLM` and `MLXLLM` classes.
+
+**Why these decisions:**
+- **tauri-cli 2.12.0:** Latest version that compiles without the minisign bug.
+- **venv for Python deps:** Standard Python practice on macOS; avoids breaking Homebrew-managed Python.
+- **Nested config access:** The `DumboConfig` has `llm: LLMConfig` field; LLM settings live under `config.llm.*`.
+
+**Tests / smoke test results:**
+- Sidecar with real LLM: health returns `{"status":"ok","agent_loaded":true}`, chat returns real response with `fallback: false`
+- Model loads in ~5 seconds on M5 Pro
+- 8/8 core tests still pass
+
+**Commit:** `b4ddb98` — fix: llm.py config attribute access + real LLM working
+
+**Next:** Compile Tauri app (`npm run tauri dev`), add sidecar tests for TTS/autonomous, voice training pipeline, PyInstaller bundling spec.
+
