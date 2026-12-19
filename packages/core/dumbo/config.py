@@ -14,9 +14,9 @@ from pathlib import Path
 @dataclass
 class LLMConfig:
     provider: str = os.getenv("DUMBO_LLM_PROVIDER", "llama-cpp")
-    model_path: str | None = os.getenv("DUMBO_MODEL_PATH")
-    # Default: lightweight quantized model that runs on any CPU.
-    # Download a GGUF (e.g. Llama-3.2-1B-Instruct-Q4_K_M.gguf) and point here.
+    model_path: str | None = os.getenv("DUMBO_MODEL_PATH", "/Users/axyzpro/AI-Models/llama-3.2-1b-instruct-q4_k_m.gguf")
+    # Your downloaded model: /Users/axyzpro/AI-Models/llama-3.2-1b-instruct-q4_k_m.gguf
+    # Override with DUMBO_MODEL_PATH env var if needed.
     n_ctx: int = int(os.getenv("DUMBO_N_CTX", "4096"))
     n_gpu_layers: int = int(os.getenv("DUMBO_N_GPU_LAYERS", "0"))  # 0 = CPU-only
     temperature: float = float(os.getenv("DUMBO_TEMPERATURE", "0.7"))
