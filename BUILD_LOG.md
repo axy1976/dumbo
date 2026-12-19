@@ -360,6 +360,44 @@
 
 ---
 
+## Entry 10 — User Configuration Updates (Day 4)
+
+**Date:** Sat Dec 19 2026
+
+**What was tried:**
+- Updated `packages/core/dumbo/config.py`:
+  - Changed `DUMBO_MODEL_PATH` default from `None` to `/Users/axyzpro/AI-Models/llama-3.2-1b-instruct-q4_k_m.gguf` (verified 807 MB Q4_K_M GGUF)
+  - `n_gpu_layers` stays at 0 (CPU-only, runs on any machine)
+- Confirmed voice reference WAV at `~/.dumbo/voice/reference.wav` (from user's attached file on Dec 18)
+- Noted piper-tts and TTS (Coqui) fail to install on user's system → mock TTS remains default
+- Noted user has no smart home devices yet → home-automation package is ready but inactive
+- Browse tool installed via `curl -fsSL https://opencode.ai/browse/install | bash` but MCP server not yet loaded in this session (needs OpenCode restart)
+- Tauri build errors reported by user — waiting for error messages to diagnose
+
+**Tools used:**
+- `write`/`edit` tool (config.py)
+- `shell` (git commit, `ls` on model file)
+- `curl` (browse install)
+
+**Bugs encountered & fixes:**
+1. **piper-tts / TTS not installing** — No fix applied. Dumbo defaults to mock TTS. User can retry installation later or use alternative TTS backends.
+2. **Browse MCP not loaded** — Installed successfully but tools not available in current session. Requires OpenCode restart.
+
+**Why these decisions:**
+- **Model path hardcoded as default:** User explicitly provided the path. Saves them from setting env var manually.
+- **CPU-only (`n_gpu_layers=0`):** Ensures the model runs on any machine, not just M5 Pro with GPU.
+- **Mock TTS fallback:** Everything works without TTS installed. Graceful degradation.
+
+**Tests / smoke test results:**
+- Core tests: 2/2 passed (prior verification)
+- Model file: verified exists at `/Users/axyzpro/AI-Models/llama-3.2-1b-instruct-q4_k_m.gguf` (807,690,656 bytes)
+
+**Commit:** `cdbcffa` — config: set default model path to user's llama-3.2-1b GGUF
+
+**Next:** Wait for user to (a) restart OpenCode for browse, (b) share Tauri error messages, (c) decide on TTS installation approach.
+
+---
+
 ## How to Use This Log
 
 | To find... | Look at... |
