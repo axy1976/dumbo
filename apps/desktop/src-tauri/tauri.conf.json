@@ -3,11 +3,10 @@
   "version": "0.1.0",
   "identifier": "com.dumbo.ai.desktop",
   "build": {
-    "frontendDist": "../gen/dist",
+    "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build",
-    "useFrontendDevCommand": true
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "security": {
@@ -15,13 +14,36 @@
     },
     "windows": [
       {
+        "label": "main",
         "title": "Dumbo",
-        "width": 900,
-        "height": 700,
+        "width": 1000,
+        "height": 760,
+        "minWidth": 560,
+        "minHeight": 480,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": true
+      },
+      {
+        "label": "pet",
+        "title": "Dumbo Mascot",
+        "width": 240,
+        "height": 290,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "visibleOnAllWorkspaces": true
       }
-    ]
+    ],
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,
@@ -29,8 +51,9 @@
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
-      "icons/128x128x128.png",
-      "icons/mac.icns"
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
     ]
   }
 }

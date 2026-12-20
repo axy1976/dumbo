@@ -9,18 +9,22 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.0
-  flutter_tts: ^4.2.1
-  speech_to_text: ^7.0.0
-  shared_preferences: ^2.2.2
-  path_provider: ^2.1.2
+  crypto: ^3.0.8
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
+  integration_test:
+    sdk: flutter
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0
 
 flutter:
   uses-material-design: true
+  config:
+    # flutter_secure_storage_darwin 0.4.x's Swift package doesn't depend on Flutter's own package, so
+    # `import Flutter` can't resolve under Swift Package Manager (Flutter 3.44 / Xcode 27). It ships a
+    # podspec, so build iOS through CocoaPods until the plugin catches up.
+    enable-swift-package-manager: false
   assets:
-    - assets/voice/
+    - assets/brand/

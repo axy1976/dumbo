@@ -2,21 +2,25 @@
   "name": "dumbo-desktop",
   "productName": "Dumbo",
   "version": "0.1.0",
-  "description": "Dumbo — local-first second brain (desktop)",
+  "description": "Dumbo \u2014 local-first second brain (desktop)",
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "tauri": "tauri"
   },
   "dependencies": {
+    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/cli": "^2.0.0",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
     "@vitejs/plugin-react": "^4.3.0",
     "typescript": "~5.5.0",
     "vite": "^6.0.0"

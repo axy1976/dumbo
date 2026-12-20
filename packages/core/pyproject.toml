@@ -15,14 +15,19 @@ dependencies = [
     "loguru>=0.7.0",
     "fastapi>=0.115.0",
     "uvicorn>=0.30.0",
+    "jsonschema>=4.20.0",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
 mlx = ["mlx-lm>=0.12.0"]
 whisper = ["faster-whisper>=1.0.0"]
+mcp = ["mcp>=2.4,<3"]
 tts = ["piper-tts>=0.1.0"]
 kokoro = ["kokoro>=0.9.0"]
 sidecar = ["fastapi>=0.115.0", "uvicorn>=0.30.0"]
+pdf = ["pypdf>=5.0"]
+phone = ["cryptography>=42"]
 dev = ["pytest>=8.0.0", "ruff>=0.6.0", "black>=24.0.0"]
 
 [build-system]

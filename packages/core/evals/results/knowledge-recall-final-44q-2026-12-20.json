@@ -1,0 +1,917 @@
+{
+ "corpus": "985462b33305",
+ "files": 14,
+ "chunks": 311,
+ "index_seconds": 2.5,
+ "embedder": "all-MiniLM-L6-v2",
+ "floor": 0.35,
+ "questions": 44,
+ "runs": [
+  {
+   "mode": "dense",
+   "k": 5,
+   "floor": null,
+   "recall@1": 0.423,
+   "recall@3": 0.654,
+   "recall@5": 0.731,
+   "recall@3_by_kind": {
+    "exact": 0.444,
+    "paraphrase": 0.765
+   },
+   "quiet_rate": 0.556,
+   "quiet_by_kind": {
+    "none": 0.429,
+    "chitchat": 1.0
+   },
+   "p50_ms": 5.6,
+   "rows": [
+    {
+     "id": "audit-where",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "stt-model",
+     "kind": "exact",
+     "rank": 4,
+     "n": 5
+    },
+    {
+     "id": "sync-crypto",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 2
+    },
+    {
+     "id": "gpl-tts",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "wav-format",
+     "kind": "exact",
+     "rank": 4,
+     "n": 5
+    },
+    {
+     "id": "rec-length",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "mic-blocked",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "kokoro-py",
+     "kind": "exact",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "hf-warning",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 0
+    },
+    {
+     "id": "commit-style",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "help-wanted",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "mobile-port",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "ios-mic",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "segfault",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "recall-gain",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 4
+    },
+    {
+     "id": "cancel-scope",
+     "kind": "exact",
+     "rank": null,
+     "n": 2
+    },
+    {
+     "id": "mcp-version",
+     "kind": "exact",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "tool-risk",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 4
+    },
+    {
+     "id": "old-planner",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "no-tsconfig",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "mutant-count",
+     "kind": "exact",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "mem-after-run",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "mcp-cap",
+     "kind": "exact",
+     "rank": null,
+     "n": 0
+    },
+    {
+     "id": "p3-plan",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "packaging",
+     "kind": "exact",
+     "rank": 3,
+     "n": 5
+    },
+    {
+     "id": "alt-llm",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "none-capital",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-phone",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-k8s",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-recipe",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-wifi",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-win",
+     "kind": "none",
+     "quiet": false,
+     "n": 2,
+     "top": "BUILD_LOG.md \u203a \ud83d\udccb Dumbo Build Log \u203a Entry 25 \u2014 P4-desktop: streami (0.41)"
+    },
+    {
+     "id": "none-price",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "MARKET_POSITION.md \u203a Dumbo Market Position & Free Resource Stack \u203a 3. D (0.54)"
+    },
+    {
+     "id": "none-football",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-hello",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-thanks",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-joke",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-name",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "near-ceo",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "MARKET_POSITION.md \u203a Dumbo Market Position & Free Resource Stack (0.53)"
+    },
+    {
+     "id": "near-reset",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "packages/plugin-sdk/README.md \u203a Dumbo Plugin SDK (0.44)"
+    },
+    {
+     "id": "near-pi",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "packages/device-control/README.md \u203a Dumbo Device Control (0.62)"
+    },
+    {
+     "id": "near-distro",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "MARKET_POSITION.md \u203a Dumbo Market Position & Free Resource Stack \u203a 3. D (0.54)"
+    },
+    {
+     "id": "near-gdpr",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "CONTRIBUTING.md \u203a Contributing to Dumbo \u203a Community (0.60)"
+    },
+    {
+     "id": "near-refund",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "BUILD_LOG.md \u203a \ud83d\udccb Dumbo Build Log \u203a Entry 25 \u2014 P4-desktop: streami (0.46)"
+    }
+   ]
+  },
+  {
+   "mode": "bm25",
+   "k": 5,
+   "floor": null,
+   "recall@1": 0.5,
+   "recall@3": 0.808,
+   "recall@5": 0.808,
+   "recall@3_by_kind": {
+    "exact": 0.778,
+    "paraphrase": 0.824
+   },
+   "quiet_rate": 0.556,
+   "quiet_by_kind": {
+    "none": 0.5,
+    "chitchat": 0.75
+   },
+   "p50_ms": 7.4,
+   "rows": [
+    {
+     "id": "audit-where",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "stt-model",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "sync-crypto",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "gpl-tts",
+     "kind": "paraphrase",
+     "rank": 3,
+     "n": 5
+    },
+    {
+     "id": "wav-format",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "rec-length",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "mic-blocked",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "kokoro-py",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "hf-warning",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "commit-style",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 3
+    },
+    {
+     "id": "help-wanted",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "mobile-port",
+     "kind": "paraphrase",
+     "rank": 3,
+     "n": 5
+    },
+    {
+     "id": "ios-mic",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "segfault",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "recall-gain",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "cancel-scope",
+     "kind": "exact",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "mcp-version",
+     "kind": "exact",
+     "rank": null,
+     "n": 4
+    },
+    {
+     "id": "tool-risk",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "old-planner",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "no-tsconfig",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "mutant-count",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "mem-after-run",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "mcp-cap",
+     "kind": "exact",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "p3-plan",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "packaging",
+     "kind": "exact",
+     "rank": 3,
+     "n": 5
+    },
+    {
+     "id": "alt-llm",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "none-capital",
+     "kind": "none",
+     "quiet": false,
+     "n": 2,
+     "top": "BUILD_LOG.md \u203a \ud83d\udccb Dumbo Build Log \u203a Entry 23 \u2014 P2.1\u2013P2.3: Safe Act (1.00)"
+    },
+    {
+     "id": "none-phone",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-k8s",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-recipe",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-wifi",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-win",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "ARCHITECTURE.md \u203a Dumbo Architecture \u203a System Components \u203a 3. Device (1.00)"
+    },
+    {
+     "id": "none-price",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "BUILD_LOG.md \u203a \ud83d\udccb Dumbo Build Log \u203a Entry 12 \u2014 Persistent Python S (1.00)"
+    },
+    {
+     "id": "none-football",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-hello",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-thanks",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-joke",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-name",
+     "kind": "chitchat",
+     "quiet": false,
+     "n": 1,
+     "top": "BUILD_LOG.md \u203a \ud83d\udccb Dumbo Build Log \u203a Entry 19 \u2014 Full Audit, Web Res (1.00)"
+    },
+    {
+     "id": "near-ceo",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "docs/PLAN.md \u203a Dumbo \u2014 Master Plan (v0.2 \"Make the brain real\") \u203a (0.71)"
+    },
+    {
+     "id": "near-reset",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "apps/desktop/README.md \u203a Dumbo Desktop (Tauri + React) (1.00)"
+    },
+    {
+     "id": "near-pi",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "apps/desktop/README.md \u203a Dumbo Desktop (Tauri + React) \u203a Run it (1.00)"
+    },
+    {
+     "id": "near-distro",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "packages/device-control/README.md \u203a Dumbo Device Control \u203a Supported Actions (1.00)"
+    },
+    {
+     "id": "near-gdpr",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "near-refund",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    }
+   ]
+  },
+  {
+   "mode": "hybrid",
+   "k": 5,
+   "floor": null,
+   "recall@1": 0.731,
+   "recall@3": 0.846,
+   "recall@5": 0.846,
+   "recall@3_by_kind": {
+    "exact": 0.778,
+    "paraphrase": 0.882
+   },
+   "quiet_rate": 0.556,
+   "quiet_by_kind": {
+    "none": 0.429,
+    "chitchat": 1.0
+   },
+   "p50_ms": 7.8,
+   "rows": [
+    {
+     "id": "audit-where",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "stt-model",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "sync-crypto",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 2
+    },
+    {
+     "id": "gpl-tts",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "wav-format",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "rec-length",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "mic-blocked",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "kokoro-py",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "hf-warning",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "commit-style",
+     "kind": "paraphrase",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "help-wanted",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "mobile-port",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "ios-mic",
+     "kind": "exact",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "segfault",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "recall-gain",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 4
+    },
+    {
+     "id": "cancel-scope",
+     "kind": "exact",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "mcp-version",
+     "kind": "exact",
+     "rank": null,
+     "n": 5
+    },
+    {
+     "id": "tool-risk",
+     "kind": "paraphrase",
+     "rank": null,
+     "n": 4
+    },
+    {
+     "id": "old-planner",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "no-tsconfig",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "mutant-count",
+     "kind": "exact",
+     "rank": 1,
+     "n": 2
+    },
+    {
+     "id": "mem-after-run",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 3
+    },
+    {
+     "id": "mcp-cap",
+     "kind": "exact",
+     "rank": null,
+     "n": 3
+    },
+    {
+     "id": "p3-plan",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 5
+    },
+    {
+     "id": "packaging",
+     "kind": "exact",
+     "rank": 2,
+     "n": 5
+    },
+    {
+     "id": "alt-llm",
+     "kind": "paraphrase",
+     "rank": 1,
+     "n": 4
+    },
+    {
+     "id": "none-capital",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-phone",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-k8s",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-recipe",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-wifi",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "none-win",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "README.md \u203a \ud83d\udda5\ufe0f Desktop app (0.91)"
+    },
+    {
+     "id": "none-price",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "MARKET_POSITION.md \u203a Dumbo Market Position & Free Resource Stack \u203a 3. D (1.01)"
+    },
+    {
+     "id": "none-football",
+     "kind": "none",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-hello",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-thanks",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-joke",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "chat-name",
+     "kind": "chitchat",
+     "quiet": true,
+     "n": 0,
+     "top": ""
+    },
+    {
+     "id": "near-ceo",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "docs/PLAN.md \u203a Dumbo \u2014 Master Plan (v0.2 \"Make the brain real\") \u203a (0.94)"
+    },
+    {
+     "id": "near-reset",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "packages/device-control/README.md \u203a Dumbo Device Control \u203a Safety Model (1.02)"
+    },
+    {
+     "id": "near-pi",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "CONTRIBUTING.md \u203a Contributing to Dumbo \u203a Community (1.00)"
+    },
+    {
+     "id": "near-distro",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "packages/device-control/README.md \u203a Dumbo Device Control \u203a Supported Actions (0.88)"
+    },
+    {
+     "id": "near-gdpr",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "CONTRIBUTING.md \u203a Contributing to Dumbo \u203a Community (1.14)"
+    },
+    {
+     "id": "near-refund",
+     "kind": "none",
+     "quiet": false,
+     "n": 5,
+     "top": "packages/device-control/README.md \u203a Dumbo Device Control (0.93)"
+    }
+   ]
+  }
+ ]
+}

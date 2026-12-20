@@ -1,4 +1,8 @@
-# 🧠 Dumbo — Your Local-First Second Brain
+<p align="center">
+  <img src="assets/brand/dumbo-mascot-512.png" alt="Dumbo — a friendly brain in nerd glasses" width="220" />
+</p>
+
+<h1 align="center">Dumbo — Your Local-First Second Brain</h1>
 
 > An open-source, personal AI assistant that runs **locally first**, syncs across all your devices, learns from you, speaks with your voice, and develops its own emotional personality.
 
@@ -63,6 +67,8 @@
 
 ```
 dumbo-ai/
+├── run.sh              # One command: set up + launch the desktop app and AI core
+├── assets/brand/       # Mascot, logo and app-icon sources (SVG + PNG)
 ├── apps/
 │   ├── desktop/        # Tauri + React (macOS/Win/Linux)
 │   ├── mobile/         # Flutter (iOS/Android)
@@ -127,50 +133,81 @@ Built by an experienced developer (5 yrs startup + 2 yrs freelance) who wants:
 ## 🛠️ Getting Started
 
 ### Prerequisites
-- Python 3.11+
-- Node.js 20+ (for web/desktop)
-- Flutter SDK (for mobile)
-- Docker + Docker Compose (optional, for sync server)
+- **Python 3.12** (Kokoro TTS supports 3.10–3.12; `run.sh` creates the venv for you)
+- Node.js 20+ and the Rust toolchain ([rustup](https://rustup.rs)) for the desktop app
+- A local GGUF model, e.g. Llama-3.2-1B-Instruct — point `DUMBO_MODEL_PATH` at it (see `packages/core/dumbo/config.py`; all settings are `DUMBO_*` env vars)
+- Flutter SDK (mobile, optional) · Docker (sync server, optional)
 - Runs on CPU — no GPU required (Apple Silicon or any x64 machine works)
 
-### 1. Clone & install core
+### Quick start — one command
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/dumbo.git
 cd dumbo
-
-# Python virtual env
-python -m venv .venv
-source .venv/bin/activate
-
-# Install core dependencies
-pip install -r packages/core/requirements.txt
+./run.sh            # sets up anything missing, then launches the desktop app
 ```
 
-### 2. Run the local brain
+`run.sh` will:
+1. create `packages/core/.venv` with Python 3.12 and install `dumbo-core` (+ Kokoro, dev tools),
+2. run `npm install` in `apps/desktop`,
+3. start `npm run tauri dev` — the Tauri app launches the Python sidecar itself and stops it on exit.
+
+`./run.sh --setup` only prepares the environment without launching.
+First run takes a few minutes (llama-cpp-python and the Rust app compile once).
+
+Overrides: `DUMBO_PYTHON=/path/to/python`, `DUMBO_MODULE_DIR=/path/to/packages/core`,
+`HF_HUB_OFFLINE=1` (forbid any Hugging Face network access once models are cached).
+
+### Run pieces separately
 
 ```bash
-cd packages/core
-python -m dumbo.cli --model llama-3.2-3b
-```
+# AI core only (HTTP sidecar)
+source packages/core/.venv/bin/activate
+cd packages/core && python -m dumbo.sidecar --port 8765
 
-### 3. Start the sync stack (optional)
+# Core tests
+cd packages/core && python -m pytest tests -q
 
-```bash
+# Sync stack (optional)
 docker-compose up -d
+
+# Web / Mobile
+cd apps/web && npm install && npm run dev
+cd apps/mobile && flutter run
 ```
 
-### 4. Run an app
+---
+
+## 🖥️ Desktop app
+
+- **Meet Dumbo** — a pink, textured brain in thin round glasses with navy arms and legs, redrawn in
+  the style of the supplied reference sheet. It has **21 poses/expressions** (😊 😄 😂 😏 😉 😑 😔 😮 😍 😴 😠 😎 🤔 🙂
+  plus workout 💪, worried 😰, idea 💡, exhausted 🥵, cheer 🙌, run 🏃, jump-rope), and its arms, hands and legs
+  change with the situation — dumbbells while it works on a slow answer, a light bulb for an idea, lying down
+  when tired, on fire when angry. Eyes follow your cursor.
+- **Floating mascot** — close the window and Dumbo drops onto your screen as a little desktop pet. Gravity pulls
+  it to the bottom of the screen; drag it, throw it anywhere and it falls back down; it strolls around now and
+  then. Tap it to reopen the window, or talk to it with the mic button / global shortcut.
+- **Talk to it** — click the mic or press the global shortcut (**⌘⇧Space**, hold to talk) from any app.
+  Speech → local Whisper → local LLM → local voice, then it answers out loud. *Conversation mode*
+  keeps listening after each reply, like a real call (Esc ends it).
+- **Menu-bar icon** — Dumbo lives in the macOS menu bar (tray on Windows/Linux); show or hide it in
+  Settings. The window is frameless, and closing it keeps Dumbo running in the menu bar.
+- **Typing effect** for replies (speed adjustable, click a reply to skip).
+- **Themes** — Paper, Ink, Glass and Sage, plus five accent colours, text size,
+  reduced-motion, Enter-to-send behaviour and more, all under the settings button.
+- **Local only** — chat, memory, speech recognition and voice run on your machine; no accounts or tokens.
+
+Details and troubleshooting: [`apps/desktop/README.md`](apps/desktop/README.md).
+
+### Brand assets
+
+Logo, favicon and app icons are generated from the same React mascot used on screen:
 
 ```bash
-# Desktop
-cd apps/desktop && npm install && npm run tauri dev
-
-# Web
-cd apps/web && npm install && npm run dev
-
-# Mobile
-cd apps/mobile && flutter run
+cd apps/desktop
+node scripts/build-brand.mjs     # assets/brand/*.svg, public/favicon.svg
+scripts/build-icons.sh           # PNGs + Tauri icons (icns/ico) + mobile copy
 ```
 
 ---

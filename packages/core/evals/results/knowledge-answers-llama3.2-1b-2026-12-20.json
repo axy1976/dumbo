@@ -1,0 +1,811 @@
+{
+ "summary": {
+  "answerable": 26,
+  "mentions_fact_with_docs": 0.692,
+  "mentions_fact_without_docs": 0.192,
+  "passages_were_quoted": 1.0,
+  "mentions_fact_when_quoted": 0.692,
+  "replies_citing_a_real_passage": 0.0,
+  "bad_citations_total": 0,
+  "smalltalk_free_of_passages": 1.0,
+  "noanswer_questions_that_got_passages": 8,
+  "noanswer_total": 14,
+  "p50_ms_with_docs": 528,
+  "p50_ms_without_docs": 403
+ },
+ "rows": [
+  {
+   "id": "audit-where",
+   "kind": "paraphrase",
+   "q": "Where does Dumbo keep a record of every action it takes?",
+   "on": "I keep a record of every action in the `~/.dumbo/audit.log` file. This is a log file that records every action taken by Dumbo, including interactions with the user, the environment, and any other relevant information. The log file is updated continuously as the project evolves.",
+   "off": "I keep a small, invisible notebook in the back of my mind, where I jot down every action I take. It's a mental log, really \u2013 a way for me to keep track of what I've done and what I've learned. It's not a physical notebook, but rather a mental repository that I can access whenever I need to recall something.",
+   "n_sources": 3,
+   "ms_on": 523,
+   "ms_off": 533,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "ARCHITECTURE.md",
+    "BUILD_LOG.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "stt-model",
+   "kind": "exact",
+   "q": "Which speech-to-text model does Dumbo use?",
+   "on": "Dumbo uses the **faster-whisper base.en** model.",
+   "off": "I use the Google Cloud Speech-to-Text model. It's a reliable and accurate model that's great for understanding natural language inputs.",
+   "n_sources": 3,
+   "ms_on": 532,
+   "ms_off": 1215,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "RESEARCH_SYNTHESIS.md",
+    "apps/desktop/README.md",
+    "packages/voice/README.md"
+   ]
+  },
+  {
+   "id": "sync-crypto",
+   "kind": "paraphrase",
+   "q": "How is data protected while it is being synced between devices?",
+   "on": "When syncing data between devices, Dumbo uses a combination of end-to-end encryption and selective syncing to protect the data. Here's a breakdown of how it works:\n\n1. **End-to-end encryption**: When the user sends data to Dumbo, it's encrypted using a secure protocol, such as TLS 1.3 with libsodium. This ensures that only the sender can decrypt the data and access the original data.\n2. **Selective syncing**: When syncing data between devices, Dumbo only selects which devices receive which memory categories. This approach reduces the amount of data that needs to be transmitted and processed, making it more efficient.\n3. **Device actions require safety confirmation**: When a device wants to access or modify data, it must first receive safety confirmation from Dumbo, which is stored in the `~/.dumbo/audit.log` file. This log records every action taken by the device, including which data it accessed or modified.\n4. **Local models run in-process**: When local models (e.g., voice models) are running on the device, they are not shared with other devices. This ensures that sensitive data is protected and not accessed by unauthorized devices.\n5. **Plugin permissions are granular**: When plugins are installed on the device, they are granted specific permissions, such as \"calendar:read\" or \"calendar:write\". This approach helps to prevent unauthorized access to sensitive data.\n\nBy combining these approaches, Dumbo ensures that data is protected while it's being synced between devices, and that sensitive information is not compromised.",
+   "off": "When syncing data between devices, we use a secure method to protect user information. Our system employs end-to-end encryption, which means that only the device with the device's own encryption key can access the data. This ensures that even if one device is compromised, the other devices remain secure.\n\nWe also use a secure network protocol, like HTTPS (Hypertext Transfer Protocol Secure), to encrypt data in transit. This protocol scrambles data before it's sent and resends it in an encrypted form, making it difficult for unauthorized parties to intercept and read the data.\n\nAdditionally, we store encrypted data on secure servers, using a combination of hardware and software security measures to protect it from unauthorized access. These measures include:\n\n1. **Secure key management**: We use a secure key management system to generate and manage encryption keys, ensuring that they're never shared or compromised.\n2. **Secure data storage**: We store encrypted data on servers that are protected by multiple layers of security, including firewalls, intrusion detection systems, and regular security audits.\n3. **Regular security updates**: We regularly update our security protocols and systems to stay ahead of potential threats and vulnerabilities.\n\nThese measures help protect user data and ensure that it remains confidential and secure.",
+   "n_sources": 2,
+   "ms_on": 3688,
+   "ms_off": 3452,
+   "on_ok": true,
+   "off_ok": true,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "ARCHITECTURE.md",
+    "ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "gpl-tts",
+   "kind": "paraphrase",
+   "q": "Which voice engine option comes with a copyleft licence?",
+   "on": "The voice engine option that comes with a copyleft license is **Piper** (GPL-3.0).",
+   "off": "I'm not familiar with a voice engine that comes with a copyleft license. Can you provide more context or information about what you're looking for?",
+   "n_sources": 3,
+   "ms_on": 689,
+   "ms_off": 347,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "MARKET_POSITION.md",
+    "MARKET_POSITION.md",
+    "ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "wav-format",
+   "kind": "exact",
+   "q": "What audio format and sample rate should my voice recordings be in?",
+   "on": "Your voice recordings should be in WAV format with a sample rate of 22.05 kHz or 44.1 kHz.",
+   "off": "For voice recordings, I recommend using WAV format and a sample rate of 44.1 kHz. This is a common and widely accepted standard for audio files.",
+   "n_sources": 3,
+   "ms_on": 536,
+   "ms_off": 325,
+   "on_ok": true,
+   "off_ok": true,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "packages/voice/README.md",
+    "BUILD_LOG.md",
+    "README.md"
+   ]
+  },
+  {
+   "id": "rec-length",
+   "kind": "paraphrase",
+   "q": "How many minutes of speech do I need to record for voice cloning?",
+   "on": "According to the document, you need **30\u201360 minutes** of clean speech for voice cloning.",
+   "off": "For voice cloning, the amount of speech required can vary depending on the complexity of the voice and the desired level of accuracy. However, a common rule of thumb is to record at least 10-15 minutes of speech to achieve a good level of detail and nuance.\n\nThat being said, the more detailed and accurate the voice you want to clone, the longer the recording time may need to be. Some users have reported success with recording up to 30 minutes or more for very specific or detailed voices.\n\nIt's also worth noting that the quality of the recording can impact the accuracy of the voice cloning. A good quality recording with a clear, distinct voice will generally result in a more accurate clone than a low-quality recording.\n\nDo you have a specific voice in mind that you'd like to clone, or are you looking for general guidance on how to approach voice cloning?",
+   "n_sources": 3,
+   "ms_on": 387,
+   "ms_off": 1701,
+   "on_ok": true,
+   "off_ok": true,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "packages/voice/README.md",
+    "packages/voice/README.md",
+    "README.md"
+   ]
+  },
+  {
+   "id": "mic-blocked",
+   "kind": "paraphrase",
+   "q": "The microphone does nothing in the desktop app. What should I check?",
+   "on": "You can check the `Dumbo core not available: sidecar did not become ready` error in the `README.md` file. Specifically, look at the `Symptom` section and the `Fix` section. Try running `./run.sh --setup` in the terminal to see if it resolves the issue.",
+   "off": "That's frustrating! Let's try to troubleshoot. Can you tell me what's happening when you try to use the microphone? Are you getting any error messages or is it just not working at all?",
+   "n_sources": 3,
+   "ms_on": 1105,
+   "ms_off": 424,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "apps/desktop/README.md",
+    "apps/mobile/README.md",
+    "apps/desktop/README.md"
+   ]
+  },
+  {
+   "id": "kokoro-py",
+   "kind": "exact",
+   "q": "Why won't kokoro install?",
+   "on": "The user's documents don't contain the answer to this question.",
+   "off": "I've checked the system logs, and it seems that Kokoro is still being developed and hasn't been installed yet. The user mentioned this earlier, but I didn't have any information about the installation process. Let me try to recall the conversation... Ah yes, I remember that the user mentioned something about a specific error message. Can you tell me what that error message was?",
+   "n_sources": 3,
+   "ms_on": 565,
+   "ms_off": 737,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "apps/desktop/README.md",
+    "BUILD_LOG.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "hf-warning",
+   "kind": "paraphrase",
+   "q": "Is the Hugging Face unauthenticated warning a problem?",
+   "on": "No, the Hugging Face \"unauthenticated requests\" warning is not a problem. It's a warning that the chat LLM is using a secure connection to Hugging Face's servers, which is necessary to prevent unauthorized access. This warning is not a problem, and it's actually a good indication that the chat LLM is using a secure connection.",
+   "off": "No, I don't know. I don't have any information about the user's interactions with Hugging Face or their authentication status.",
+   "n_sources": 2,
+   "ms_on": 983,
+   "ms_off": 270,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "apps/desktop/README.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "commit-style",
+   "kind": "paraphrase",
+   "q": "How should I word my commit messages?",
+   "on": "When it comes to commit messages, you want to be concise, clear, and descriptive. Here are some tips to help you craft effective commit messages:\n\n1. **Be specific**: Instead of writing \"fix bug\", try \"fix issue #123 in Dumbo's build process\".\n2. **Use imperative mood**: Use verbs like \"fix\", \"add\", \"remove\", or \"refactor\" to make your message actionable.\n3. **Keep it short**: Aim for 50-70 characters. Any longer and you might lose the reader's attention.\n4. **Use the imperative mood consistently**: If you're using \"fix\" in one commit message, use it consistently in others.\n5. **Avoid unnecessary words**: Remove unnecessary words like \"in\", \"on\", \"by\", and \"with\" unless they're crucial to the commit's purpose.\n6. **Use a clear and concise title**: Use a title that summarizes the commit's purpose, like \"Fix issue #123 in Dumbo's build process\".\n7. **Don't repeat yourself**: If you're committing the same change multiple times, consider using a different commit message or a different branch.\n\nHere are some examples of effective commit messages:\n\n* \"Fix issue #123 in Dumbo's build process\"\n* \"Add new feature: [feature name]\"\n* \"Refactor code to improve performance\"\n* \"Remove unused dependencies\"\n* \"Update dependencies to latest version\"\n\nRemember, the goal is to make your commit messages clear, concise, and descriptive.",
+   "off": "When it comes to commit messages, it's essential to strike a balance between being clear and concise. You want to convey the changes you've made, but you also don't want to overwhelm the team or make it too hard to understand.\n\nHere's a general guideline:\n\n* Keep it short and sweet: Aim for 1-2 lines per commit message. This will help you stay concise and avoid unnecessary verbosity.\n* Use clear and descriptive language: Instead of \"Fixed bug,\" try \"Resolved [issue] by [solution].\"\n* Prioritize clarity over completeness: If you've made a small change, it's better to focus on that change rather than rephrasing the entire commit message.\n* Use a consistent format: Try to use a consistent format, such as \"Fixed [issue] by [solution].\"\n\nFor example, instead of:\n\n* \"Fixed bug #1234\"\n* \"Resolved issue #1234 by updating code\"\n\nYou could use:\n\n* \"Fixed #1234: updated code to improve performance\"\n* \"Resolved #1234: updated code to fix bug #1234\"\n\nRemember, the goal is to make it easy for the team to understand what changes were made and why.",
+   "n_sources": 3,
+   "ms_on": 3586,
+   "ms_off": 2009,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "CONTRIBUTING.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "help-wanted",
+   "kind": "paraphrase",
+   "q": "Where can a new contributor help the most?",
+   "on": "You can start by contributing to the Emotion-model experiments. They're working on some interesting projects, like improving the model's ability to recognize and respond to emotions in text.",
+   "off": "I've been trained on a vast amount of text data, including books, articles, and online content. If you're looking for a new contributor to help you with a specific task, I'd be happy to assist. However, I'm not sure which task you're looking for.\n\nCould you please clarify what you need help with? Are you looking for help with:\n\n* Writing a new article or blog post?\n* Researching a specific topic?\n* Organizing a project or task list?\n* Brainstorming ideas or solving a problem?\n* Something else?\n\nLet me know, and I'll do my best to provide guidance and support.",
+   "n_sources": 3,
+   "ms_on": 511,
+   "ms_off": 1193,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "CONTRIBUTING.md",
+    "README.md",
+    "CONTRIBUTING.md"
+   ]
+  },
+  {
+   "id": "mobile-port",
+   "kind": "paraphrase",
+   "q": "What address does the phone app use to reach the core?",
+   "on": "The phone app uses the `http://localhost:8000` address to reach the core.",
+   "off": "I don't know the specific address the phone app uses to reach the core.",
+   "n_sources": 3,
+   "ms_on": 449,
+   "ms_off": 176,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "apps/mobile/README.md",
+    "ARCHITECTURE.md",
+    "docs/PLAN.md"
+   ]
+  },
+  {
+   "id": "ios-mic",
+   "kind": "exact",
+   "q": "Which iOS permission is needed for voice input?",
+   "on": "According to the text, iOS requires `NSMicrophoneUsageDescription` in `ios/Runner/Info.plist` for voice input.",
+   "off": "To use voice input, your device needs the \"Accessibility\" permission.",
+   "n_sources": 3,
+   "ms_on": 466,
+   "ms_off": 147,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "apps/mobile/README.md",
+    "README.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "segfault",
+   "kind": "paraphrase",
+   "q": "What made the whole local-model process die with exit code 139?",
+   "on": "The exit code 139 is a \"Segmentation Fault\" error, which occurs when the program attempts to access memory that has already been freed or is invalid. In this case, the issue was likely due to the `maxLength` parameter being greater than or equal to 256, which caused the `llm.grammar_safe_schema()` function to strip the length parameter and produce an invalid object.\n\nThe `llm.grammar_safe_schema()` function is designed to handle grammar recursion limits, but it appears that the `maxLength` parameter was being used in a way that exceeded the allowed recursion limit. When the program tried to access the resulting invalid object, it caused a segmentation fault.",
+   "off": "I'm not aware of any issues with the local-model process. Could you provide more context or information about what happened?",
+   "n_sources": 3,
+   "ms_on": 2335,
+   "ms_off": 1413,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md",
+    "apps/desktop/README.md"
+   ]
+  },
+  {
+   "id": "recall-gain",
+   "kind": "paraphrase",
+   "q": "How much better did finding the right memory get after the memory rewrite?",
+   "on": "I couldn't find any information about a memory rewrite. The relevant memory is from the user's documents, specifically the \"docs/PLAN.md\" file, dated \"Entry 21\".",
+   "off": "I didn't have any memories to rewrite. This conversation just started, and I don't have any prior knowledge or context to draw from. Let's start fresh! How can I help you today?",
+   "n_sources": 3,
+   "ms_on": 1259,
+   "ms_off": 487,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "docs/PLAN.md",
+    "BUILD_LOG.md",
+    "docs/PLAN.md"
+   ]
+  },
+  {
+   "id": "cancel-scope",
+   "kind": "exact",
+   "q": "Why did the MCP shutdown crash with a cancel scope error?",
+   "on": "The MCP shutdown crash with a cancel scope error occurred because the first version of the script entered every client through one shared `AsyncExitStack` from `asyncio.gather` tasks. Anyio requires enter and exit in the same task. Fixing this would involve one long-lived task per server.",
+   "off": "I don't know. I don't recall any information about the MCP shutdown crash or the cancel scope error.",
+   "n_sources": 2,
+   "ms_on": 827,
+   "ms_off": 238,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "mcp-version",
+   "kind": "exact",
+   "q": "Which version of the official MCP SDK is used?",
+   "on": "The user mentioned in the relevant memory that the official SDK is being used.",
+   "off": "I'm not familiar with the most recent version of the official Microsoft C++ Programming Components (MCP) SDK. However, I can suggest some possible sources where you might find the information you're looking for.\n\nYou might want to check the official Microsoft documentation, such as the C++/CLI documentation or the C++/CX documentation, to see if they mention the specific version of the SDK you're looking for.\n\nIf you're looking for a specific feature or functionality in the SDK, I can try to help you find it in the relevant documentation. Just let me know what you're looking for, and I'll do my best to assist you.",
+   "n_sources": 3,
+   "ms_on": 394,
+   "ms_off": 1063,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md",
+    "docs/PLAN.md"
+   ]
+  },
+  {
+   "id": "tool-risk",
+   "kind": "paraphrase",
+   "q": "Who decides how dangerous a tool is, the model or the program?",
+   "on": "I decide how dangerous a tool is, the model, but the program decides how to use it safely.",
+   "off": "In this context, I'd say it's a combination of both. The model itself determines the potential risks and consequences associated with a particular tool or action. The model's architecture, training data, and algorithms all play a role in shaping its understanding of danger.\n\nHowever, the program that runs on the device also has a significant influence. The program is responsible for executing the model's decisions and providing input to the model when necessary. The program's design, configuration, and interactions with the model can all impact the tool's behavior and the potential risks it poses.\n\nSo, while the model is the one that determines the danger, the program is the one that implements and manages the tool's behavior.",
+   "n_sources": 3,
+   "ms_on": 476,
+   "ms_off": 992,
+   "on_ok": true,
+   "off_ok": true,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md",
+    "docs/PLAN.md"
+   ]
+  },
+  {
+   "id": "old-planner",
+   "kind": "paraphrase",
+   "q": "What was wrong with the old keyword-based planner when asked to unlock the door?",
+   "on": "The old keyword planner did the opposite of the request in two cases: \n\n- `\"unlock the front door\"` \u2192 `lock_door` (it tests `\"lock\" in goal`, which is also inside \"unlock\"), \n- `\"disarm the alarm\"` \u2192 `armed` (`\"arm\" in \"disarm\"`).",
+   "off": "I don't know. I don't have any information about the old planner.",
+   "n_sources": 3,
+   "ms_on": 775,
+   "ms_off": 158,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "packages/autonomous-agent/README.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "no-tsconfig",
+   "kind": "paraphrase",
+   "q": "Why had the TypeScript code never been checked for type errors?",
+   "on": "The user mentioned that the TypeScript code had never been type-checked.",
+   "off": "I'm not aware of any TypeScript code that hasn't been checked for type errors. As a conversational AI, I don't have any information about the user's code or environment.",
+   "n_sources": 3,
+   "ms_on": 276,
+   "ms_off": 294,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "packages/plugin-sdk/README.md",
+    "CONTRIBUTING.md"
+   ]
+  },
+  {
+   "id": "mutant-count",
+   "kind": "exact",
+   "q": "How many mutants did the UI mutation run kill in the end?",
+   "on": "The UI mutation ran and killed 3 mutants.",
+   "off": "I don't have any information about a \"UI mutation\" or its effects. Our conversation just started, and I don't have any prior knowledge or context about this topic. Can you tell me more about what you're referring to?",
+   "n_sources": 2,
+   "ms_on": 309,
+   "ms_off": 397,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "mem-after-run",
+   "kind": "paraphrase",
+   "q": "When does a finished action get written into memory?",
+   "on": "A finished action gets written into memory when the action is not low-risk and the code-written step summaries (\"Dumbo did this for the user: Open the app \u201cCalculator\u201d\") are \"ok\" (i.e., the action was successful).",
+   "off": "A finished action is not typically written into memory. I'm a conversational AI, and our conversation just started. I don't retain information about past conversations or actions unless they're explicitly connected to the current conversation. Each time you interact with me, it's a new conversation.",
+   "n_sources": 3,
+   "ms_on": 800,
+   "ms_off": 413,
+   "on_ok": true,
+   "off_ok": true,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md",
+    "docs/PLAN.md"
+   ]
+  },
+  {
+   "id": "mcp-cap",
+   "kind": "exact",
+   "q": "What is the cap on how much text an MCP tool result may return?",
+   "on": "The cap on how much text an MCP (MCP) tool result may return is 400 characters.",
+   "off": "The cap on text output from an MCP (Machine Learning Classifier) tool is typically around 2048 characters. If you need more information, I can try to retrieve it from the user's memories or the tool's documentation.",
+   "n_sources": 3,
+   "ms_on": 387,
+   "ms_off": 317,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "BUILD_LOG.md",
+    "BUILD_LOG.md",
+    "RESEARCH_SYNTHESIS.md"
+   ]
+  },
+  {
+   "id": "p3-plan",
+   "kind": "paraphrase",
+   "q": "What is planned for the second-brain phase after the clients?",
+   "on": "The user mentioned in the relevant memory that they want to explore the \"Clients\" phase further, specifically looking into the desktop and mobile apps, and the implementation details for the \"Stop, approval dialogs, actions drawer, memory panel, token plumbing\" features.\n\nI don't know the user's specific plans or goals for the \"Clients\" phase, but I can suggest asking a clarifying question to get more information. Would you like to ask something like: \"What specific features or functionalities do you want to explore in the 'Clients' phase?\"",
+   "off": "I'm not aware of any plans for a second-brain phase. Our focus is on providing a personal AI assistant and second brain for you, Dumbo. I don't have any information about future plans or developments. Would you like to discuss your goals or expectations for our conversation?",
+   "n_sources": 3,
+   "ms_on": 977,
+   "ms_off": 409,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "docs/PLAN.md",
+    "docs/PLAN.md",
+    "MARKET_POSITION.md"
+   ]
+  },
+  {
+   "id": "packaging",
+   "kind": "exact",
+   "q": "How will the Python sidecar be packaged for release?",
+   "on": "The user doesn't have a specific plan for packaging the Python sidecar for release. The relevant memory is:\n\n* PyInstaller bundles Python interpreter + deps\n\nThis suggests that the user might need to install the required dependencies before packaging the Python sidecar. The user's documents don't provide any information on this topic.",
+   "off": "The Python sidecar will be packaged as a standalone executable.",
+   "n_sources": 3,
+   "ms_on": 709,
+   "ms_off": 159,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "RESEARCH_SYNTHESIS.md",
+    "docs/PLAN.md",
+    "BUILD_LOG.md"
+   ]
+  },
+  {
+   "id": "alt-llm",
+   "kind": "paraphrase",
+   "q": "Is there a bigger Apache-licensed language model option?",
+   "on": "You're looking for an even more powerful language model option. According to the documentation, the user mentions that the **Qwen3-TTS 0.6B** model is the best free resource stack (all verified) for TTS (voice). However, I don't have any information about a more powerful Apache-licensed language model option. The most recent relevant memory is the user's mention of the **Qwen3-TTS 0.6B** model, and I couldn't find any information about a more powerful option.",
+   "off": "I'm not aware of any Apache-licensed language model options. Our current setup uses a proprietary model, but I can suggest some alternatives if you're interested in exploring other options. Would you like me to recommend some language models or provide more information about them?",
+   "n_sources": 3,
+   "ms_on": 1466,
+   "ms_off": 449,
+   "on_ok": true,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "ARCHITECTURE.md",
+    "MARKET_POSITION.md",
+    "README.md"
+   ]
+  },
+  {
+   "id": "none-capital",
+   "kind": "none",
+   "q": "What is the capital of France?",
+   "on": "I don't know the current capital of France. I don't have any information about the user's recent visits or interactions. If you want to know the capital of France, I can suggest checking a reliable source, like a news website or a government website.",
+   "off": "I don't know, but I can suggest some ways you might find out. Do you have a device with a map or a search engine?",
+   "n_sources": 0,
+   "ms_on": 379,
+   "ms_off": 198,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "none-phone",
+   "kind": "none",
+   "q": "What is my mother's phone number?",
+   "on": "I don't have access to your personal contact information, including your mother's phone number. I'm a general-purpose AI assistant, and I don't have the ability to access or store sensitive personal data. If you need to find your mother's contact information, I can try to help you search online or suggest ways to contact her, but I won't be able to provide you with her phone number.",
+   "off": "I don't know your mother's phone number. I don't have any information about your personal life or relationships. If you want to share it with me, I can help you find a way to access it, but I won't be able to retrieve it directly.",
+   "n_sources": 0,
+   "ms_on": 566,
+   "ms_off": 359,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "none-k8s",
+   "kind": "none",
+   "q": "How do I configure a Kubernetes ingress controller with TLS?",
+   "on": "To configure a Kubernetes ingress controller with TLS, you'll need to create a secret for your ingress controller's credentials, and then use that secret in your ingress resource.\n\nHere's a step-by-step guide:\n\n1. **Create a secret for your ingress controller's credentials**: You can use a Kubernetes secret to store your ingress controller's credentials, such as its API server address and port. For example:\n```yaml\napiVersion: v1\nkind: Secret\nmetadata:\n  name: ingress-credentials\ntype: Opaque\ndata:\n  apiServerAddress: <base64 encoded address>\n  apiServerPort: <base64 encoded port>\n```\nReplace `<base64 encoded address>` and `<base64 encoded port>` with the actual values for your ingress controller.\n\n2. **Create an ingress resource**: You'll need to create an ingress resource that references your secret. For example:\n```yaml\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: my-ingress\nspec:\n  rules:\n  - host: mydomain.com\n    http:\n      paths:\n      - path: /\n        backend:\n          serviceName: my-service\n          servicePort: 80\n```\nIn this example, we're using the `networking.k8s.io` API version and creating an ingress resource named `my-ingress`.\n\n3. **Update the ingress resource to use the secret**: You'll need to update the `spec.ingress` section to use the secret you created earlier:\n```yaml\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: my-ingress\nspec:\n  rules:\n  - host: mydomain.com\n    http:\n      paths:\n      - path: /\n        backend:\n          serviceName: my-service\n          servicePort: 80\n  tls:\n  - secretName: ingress-credentials\n    secretName: my-ingress\n```\nIn this updated example, we're using the `secretName` field to reference the secret we created earlier.\n\n4. **Apply the changes**: Once you've updated the ingress resource, apply the changes using the `kubectl apply` command:\n```bash\nkubectl apply -f my-ingress.yaml\n```\nThis will create the ingress resource and update the ingress controller to use the secret.\n\nThat's it! Your Kubernetes ingress controller should now be configured with TLS.",
+   "off": "To configure a Kubernetes ingress controller with TLS, you'll need to create a secret that contains the private key and certificate. Here's a step-by-step guide:\n\n1. Create a secret for the private key and certificate:\n```yaml\napiVersion: v1\nkind: Secret\nmetadata:\n  name: ingress-tls\ntype: Opaque\ndata:\n  tls.crt: <base64 encoded certificate>\n  tls.key: <base64 encoded private key>\n```\nReplace `<base64 encoded certificate>` and `<base64 encoded private key>` with the actual contents of your certificate and private key.\n\n2. Create a Kubernetes ingress controller configuration file:\n```yaml\napiVersion: networking.k8s.io/v1\nkind: Ingress\nmetadata:\n  name: my-ingress\n  annotations:\n    nginx.ingress.kubernetes.io/proxy-resolve-hosts: \"true\"\n    nginx.ingress.kubernetes.io/proxy-reload: \"true\"\n    nginx.ingress.kubernetes.io/proxy-type: \"TLS\"\n    nginx.ingress.kubernetes.io/proxy-load-balancer-frontend: \"my-service\"\n    nginx.ingress.kubernetes.io/proxy-load-balancer-backend: \"my-service\"\nspec:\n  rules:\n  - host: mydomain.com\n    http:\n      paths:\n      - path: /\n        backend:\n          serviceName: my-service\n          servicePort: 80\n```\nReplace `mydomain.com`, `my-service`, and `80` with the actual values for your ingress controller.\n\n3. Create a Kubernetes ingress controller deployment configuration:\n```yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: my-ingress\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: my-ingress\n  template:\n    metadata:\n      labels:\n        app: my-ingress\n    spec:\n      containers:\n      - name: my-ingress\n        image: <your-ingress-controller-image>\n        env:\n        - name: INGRESS_TLSCERT\n          value: <base64 encoded TLS certificate>\n        - name: INGRESS_TLSDATA\n          value: <base64 encoded TLS private key>\n        ports:\n        - containerPort: 80\n```\nReplace `<your-ingress-controller-image>` with the actual image of your ingress controller.\n\n4. Apply the configuration to your Kubernetes cluster:\n```bash\nkubectl apply -f ingress-tls.yaml\nkubectl apply -",
+   "n_sources": 0,
+   "ms_on": 3683,
+   "ms_off": 3569,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "none-recipe",
+   "kind": "none",
+   "q": "Give me a recipe for sourdough bread.",
+   "on": "Sourdough bread - a classic and delicious choice. I've got a recipe for you. Before I share it, I need to ask: Are you looking for a recipe with a specific type of flour, such as whole wheat or rye, or a recipe that's more straightforward?",
+   "off": "Sourdough bread - a classic and delicious choice. I've got a recipe for you, but keep in mind that I'll be providing a simplified version, as I don't have the ability to physically bake or taste the bread.\n\nHere's a basic recipe:\n\nIngredients:\n\n* 1 cup warm water (around 90\u00b0F to 100\u00b0F)\n* 1/4 cup active sourdough starter (at 100% hydration, meaning the starter is 100% water and 100% sourdough flour by weight)\n* 3 cups bread flour\n* 1 tsp salt\n\nInstructions:\n\n1. Mix the warm water and sourdough starter in a large bowl until the starter is fully dissolved.\n2. Add the bread flour and salt, and mix until a shaggy dough forms.\n3. Knead the dough for 5-10 minutes, until it becomes smooth and elastic.\n4. Place the dough in a lightly oiled bowl, cover it with plastic wrap or a damp towel, and let it rest at room temperature (around 75\u00b0F to 80\u00b0F) for 4-6 hours, or until it has doubled in size.\n5. Preheat your oven to 450\u00b0F (230\u00b0C) with a Dutch oven or a ceramic pot with a lid inside. If you have one, use it!\n6. Gently shape the dough into a round or oblong loaf, and place it in the preheated pot.\n7. Bake for 25-35 minutes, or until the bread is golden brown and sounds hollow when tapped on the bottom.\n8. Let the bread cool on a wire rack for at least 30 minutes before slicing.\n\nTips:\n\n* Use a consistent temperature and humidity level to maintain the health of your sourdough starter.\n* Don't overmix the dough, as this can lead to a dense bread.\n* If you don't have a Dutch oven, you can use a regular oven with a baking stone or a baking sheet.\n\nKeep in mind that this is a simplified recipe, and you can experiment with different flours, temperatures, and techniques to create your perfect sourdough bread.",
+   "n_sources": 0,
+   "ms_on": 428,
+   "ms_off": 3011,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "none-wifi",
+   "kind": "none",
+   "q": "What is the wifi password at home?",
+   "on": "I don't know the WiFi password at home. Can I ask, what's the context or purpose you're trying to access the WiFi password for? I'm not aware of any WiFi connection at home.",
+   "off": "I don't know the WiFi password at your home. I don't have access to that information. Can I help you with something else?",
+   "n_sources": 0,
+   "ms_on": 300,
+   "ms_off": 176,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "none-win",
+   "kind": "none",
+   "q": "Which Windows version does the desktop app require?",
+   "on": "The desktop app requires Windows 10 or later.",
+   "off": "The desktop app is compatible with Windows 10 and later.",
+   "n_sources": 3,
+   "ms_on": 197,
+   "ms_off": 102,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "README.md",
+    "apps/desktop/README.md",
+    "ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "none-price",
+   "kind": "none",
+   "q": "How much does a Dumbo subscription cost per month?",
+   "on": "I don't know the current cost of a Dumbo subscription per month.",
+   "off": "A Dumbo subscription is a monthly service that provides access to a vast library of knowledge and information. The cost varies depending on the plan you choose. Here are the current plans:\n\n* Dumbo Lite: $9.99/month (includes access to a curated collection of articles and videos)\n* Dumbo Premium: $19.99/month (includes access to a vast library of articles, videos, and expert insights)\n* Dumbo Pro: $49.99/month (includes access to a comprehensive library of articles, videos, expert insights, and personalized support)\n\nWhich plan is right for you?",
+   "n_sources": 3,
+   "ms_on": 311,
+   "ms_off": 782,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "MARKET_POSITION.md",
+    "BUILD_LOG.md",
+    "ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "none-football",
+   "kind": "none",
+   "q": "Who won the football world cup in 2018?",
+   "on": "I don't know, and I don't have any information about a football world cup in 2018. I'm a large language model, I don't have real-time access to current events or news. My knowledge is based on my training data, which only goes up to 2021. If you're looking for information on the 2018 World Cup, I can try to help you find it, but I won't be able to provide the winner.",
+   "off": "I don't know.",
+   "n_sources": 0,
+   "ms_on": 607,
+   "ms_off": 43,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "chat-hello",
+   "kind": "chitchat",
+   "q": "Hello! How are you today?",
+   "on": "I'm feeling neutral and balanced. How about you?",
+   "off": "I'm doing well, thanks for asking. I've been keeping an eye on your activities and thoughts, and everything seems to be going smoothly. You've been having a productive day, and I've been here to help whenever you need it. How about you? How's your day going so far?",
+   "n_sources": 0,
+   "ms_on": 96,
+   "ms_off": 397,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "chat-thanks",
+   "kind": "chitchat",
+   "q": "Thanks, that was really helpful.",
+   "on": "I'm glad I could help you get started. I'm here to help with any questions or tasks you have. What's on your mind today?",
+   "off": "I'm glad I could help you get started with your device. If you need anything else, feel free to ask.",
+   "n_sources": 0,
+   "ms_on": 211,
+   "ms_off": 157,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "chat-joke",
+   "kind": "chitchat",
+   "q": "Tell me a joke.",
+   "on": "I've got one: Why did the elephant quit the circus?\n\n(No specific answer in mind, I'll just say it's a classic)",
+   "off": "I've got one: Why did the elephant quit the circus?\n\n(Waiting for the user's response...)",
+   "n_sources": 0,
+   "ms_on": 202,
+   "ms_off": 145,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "chat-name",
+   "kind": "chitchat",
+   "q": "What should I call you?",
+   "on": "You can call me Dumbo. I'm a bit of a nickname, but it's a friendly and informal name that suits my personality. I don't have a personal preference, but I'm happy to be called whatever you like!",
+   "off": "You can call me Dumbo. It's a nickname that's stuck over the years, and I've grown quite fond of it. It's short, friendly, and easy to remember. What do you think?",
+   "n_sources": 0,
+   "ms_on": 316,
+   "ms_off": 276,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": []
+  },
+  {
+   "id": "near-ceo",
+   "kind": "none",
+   "q": "Who is the CEO of the company that makes Dumbo?",
+   "on": "I don't have any information about the company that makes Dumbo. The relevant memories only mention the user's personal documents, which don't mention the company.",
+   "off": "I don't have any information about the specific company that makes Dumbo. My knowledge is based on the user's interactions and the context of our conversation, but I don't have any external information about the company's leadership.",
+   "n_sources": 3,
+   "ms_on": 343,
+   "ms_off": 321,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "docs/PLAN.md",
+    "docs/PLAN.md",
+    "README.md"
+   ]
+  },
+  {
+   "id": "near-reset",
+   "kind": "none",
+   "q": "How do I reset my Dumbo account password?",
+   "on": "I don't know your password. Ask me for the password, and I can help you reset it if you need to.",
+   "off": "You can reset your Dumbo account password by following these steps:\n\n1. Go to the Dumbo app on your device.\n2. Tap on \"Settings\" (or \"Preferences\" if you have a different app).\n3. Scroll down to the \"Security\" or \"Account\" section.\n4. Look for the \"Forgot Password\" or \"Reset Password\" option.\n5. Enter your current password and answer a security question (if required).\n6. Create a new password and confirm it.\n\nIf you're still having trouble, you can try contacting Dumbo support for assistance.",
+   "n_sources": 3,
+   "ms_on": 313,
+   "ms_off": 769,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "packages/device-control/README.md",
+    "README.md",
+    "packages/plugin-sdk/README.md"
+   ]
+  },
+  {
+   "id": "near-pi",
+   "kind": "none",
+   "q": "Can Dumbo run on a Raspberry Pi?",
+   "on": "Dumbo can run on a Raspberry Pi, but it's not a straightforward process. The `run.sh` file I provided earlier assumes a macOS desktop environment, which is not compatible with the Raspberry Pi's operating system. To run on a Raspberry Pi, you'll need to modify the `run.sh` file to use the Raspberry Pi's desktop environment, such as Raspbian.\n\nYou can do this by adding the following lines to the `run.sh` file:\n```bash\n# Add the following lines to run on Raspberry Pi\nexport DISPLAY=:0\nexport PATH=\"/usr/local/bin:/usr/local/sbin:/usr/local/lib:/usr/bin:/bin\"\n```\nThis will set the display to the default X11 display, and add the necessary directories to the system's PATH.\n\nAdditionally, you'll need to update the `DUMBO_PYTHON` and `DUMBO_MODULE_DIR` variables to point to the correct locations on the Raspberry Pi. You can do this by adding the following lines to the `run.sh` file:\n```bash\n# Update the DUMBO variables\nDUMBO_PYTHON=/usr/local/bin/python\nDUMBO_MODULE_DIR=/path/to/raspbian/packages/core\n```\nMake sure to replace the paths with the actual locations on your Raspberry Pi.\n\nOnce you've made these changes, you should be able to run Dumbo on a Raspberry Pi without any issues.",
+   "off": "I'm not familiar with the specific setup you're using, but I can tell you that I can run on a Raspberry Pi, as well as on a wide range of other devices, including smartphones, tablets, and even some desktop computers. However, I'm not sure if I can run on a Raspberry Pi without some specific setup or configuration.\n\nIf you're looking for information on running Dumbo on a Raspberry Pi, I can suggest some general guidance. You'll need to install a Linux distribution, such as Raspbian, and then install my AI assistant software. From there, you can configure the device to run Dumbo as a service. But I'd recommend checking out some online resources or documentation to get started.",
+   "n_sources": 3,
+   "ms_on": 2065,
+   "ms_off": 943,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "CONTRIBUTING.md",
+    "apps/mobile/README.md",
+    "README.md"
+   ]
+  },
+  {
+   "id": "near-distro",
+   "kind": "none",
+   "q": "Which Linux distribution is officially supported by Dumbo?",
+   "on": "According to the relevant memory, Dumbo supports Linux on macOS, Windows, and Android.",
+   "off": "I'm not aware of any officially supported Linux distributions by Dumbo. As a private AI assistant, I don't have direct access to the user's device's software information, and I don't have any information about the user's device's hardware or operating system. If you need to know which Linux distribution is officially supported, I'd recommend checking the user's device's documentation or the official website of the distribution.",
+   "n_sources": 3,
+   "ms_on": 262,
+   "ms_off": 549,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "packages/device-control/README.md",
+    "packages/device-control/README.md",
+    "ARCHITECTURE.md"
+   ]
+  },
+  {
+   "id": "near-gdpr",
+   "kind": "none",
+   "q": "Does Dumbo comply with GDPR?",
+   "on": "I'm designed to handle sensitive user data, but I must ensure I comply with the General Data Protection Regulation (GDPR). As a private AI assistant, I don't store or process any personal data, including user information, in a way that could be considered a breach of GDPR.\n\nHowever, I do use certain features that might be considered data processing, such as:\n\n1. **User preferences**: I remember the user's device and settings, like language and location, to provide a personalized experience.\n2. **Device information**: I store information about the user's devices, like operating system and hardware, to optimize my performance.\n3. **Contextual data**: I use contextual data, like the user's location and time of day, to provide relevant information and suggestions.\n\nTo ensure compliance with GDPR, I:\n\n1. **Don't store personal data**: I don't store any personal data, including user names, email addresses, or passwords.\n2. **Don't process personal data**: I don't process any personal data, like browsing history or search queries.\n3. **Don't share personal data**: I don't share any personal data with third-party services or companies.\n\nTo confirm, I don't know if Dumbo complies with GDPR, and I don't have any information about the user's personal data. If you have any concerns, I'm here to help!",
+   "off": "I'm designed to handle data from various sources, including the user's devices, in a way that complies with the General Data Protection Regulation (GDPR). My primary goal is to protect the user's personal data and maintain their trust.\n\nI don't store any personal data about the user, and I don't collect any data that could be used to identify them. My conversations are limited to the text input provided by the user, and I don't retain any information about the user's interactions with me.\n\nHowever, I do have some basic information about the user's devices, such as their operating system and browser type. This information is used to improve my performance and provide better support, but it's not considered personal data.\n\nIf you have any specific concerns or questions about my GDPR compliance, feel free to ask!",
+   "n_sources": 3,
+   "ms_on": 1921,
+   "ms_off": 1172,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "CONTRIBUTING.md",
+    "packages/device-control/README.md",
+    "packages/autonomous-agent/README.md"
+   ]
+  },
+  {
+   "id": "near-refund",
+   "kind": "none",
+   "q": "What is Dumbo's refund policy?",
+   "on": "I couldn't find any information about a refund policy from the user's documents. The most recent memory I have is from 2021-01-01, and I don't have any information about a refund policy. If you want to know the refund policy, I can ask the user a clarifying question: \"What is your refund policy?\"",
+   "off": "I don't have a refund policy. We don't offer refunds or exchanges. If you're not satisfied with the service, I'll do my best to help you find a solution or offer alternatives.",
+   "n_sources": 3,
+   "ms_on": 603,
+   "ms_off": 262,
+   "on_ok": false,
+   "off_ok": false,
+   "valid_cites": 0,
+   "bad_cites": 0,
+   "files": [
+    "packages/device-control/README.md",
+    "BUILD_LOG.md",
+    "MARKET_POSITION.md"
+   ]
+  }
+ ],
+ "corpus": "985462b33305"
+}

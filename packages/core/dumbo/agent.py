@@ -1,29 +1,55 @@
 """DumboAgent — the main orchestrator.
 
-Wires together LLM, memory, emotion, STT, and TTS into one
-conversational agent that learns over time.
+Wires together LLM, long-term memory, conversation history, emotion, STT and TTS
+into one conversational agent that learns over time.
+
+Turn flow
+---------
+1. emotion decays, then is nudged by the user's tone
+2. relevant long-term memories are retrieved (hybrid search, dated)
+3. prompt = system (persona + emotion + memories) + recent conversation + the user's message,
+   trimmed to the model's context window (oldest history dropped first)
+4. the model answers (``chat``) or streams the answer (``chat_stream``)
+5. the exchange is appended to the persisted conversation
+6. in the **background**, durable facts the user stated are extracted and stored —
+   after the reply, so memory-writing never adds latency to the answer
 """
 
 from __future__ import annotations
 
+import logging
+import threading
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from typing import Any
-from dumbo.config import DumboConfig
-from dumbo.emotion import EmotionModel, EmotionState
-from dumbo.llm import BaseLLM, create_llm
-from dumbo.memory import MemoryStore
-from dumbo.stt import BaseSTT, create_stt
-from dumbo.tts import BaseTTS, create_tts
+from pathlib import Path
+from typing import Any, Iterator
 
-try:
-    from dumbo_autonomous.agent import AutonomousAgent as _AutonomousAgent
-    from dumbo_autonomous.planner import TaskPlanner
-    from dumbo_autonomous.safety import AutonomousSafetyGuard
-    from dumbo_device.controller import DeviceController
-    from dumbo_device.safety import SafetyGuard
-    _HAS_AUTONOMOUS = True
-except ImportError:
-    _HAS_AUTONOMOUS = False
+from dumbo.actions.stack import ActionStack, build_action_stack
+from dumbo.config import DumboConfig
+from dumbo.conversation import ConversationStore
+from dumbo.emotion import EmotionModel, EmotionState
+from dumbo.facts import FactExtractor
+from dumbo.knowledge import KnowledgeStore, passages_block
+from dumbo.llm import BaseLLM, MockLLM, create_llm
+from dumbo.memory import MemoryStore
+from dumbo.reminders import ReminderStore, read_request
+from dumbo.timeparse import describe
+from dumbo.stt import BaseSTT, create_stt
+from dumbo.tts import BaseTTS, FallbackTTS, SystemTTS, create_tts
+
+log = logging.getLogger("dumbo.agent")
+
+SYSTEM_PROMPT = (
+    "You are Dumbo, the user's personal AI assistant and second brain. You run privately on their own "
+    "devices. Be warm, direct and concise; talk like a thoughtful friend, not a manual.\n"
+    "You have a long-term memory. The 'Relevant memories' below are things the user told you before, "
+    "each with the date it was noted. Use them naturally when they matter — don't recite them, and "
+    "don't mention them if they aren't relevant. If two memories disagree, trust the most recent one.\n"
+    "If a personal question can't be answered from the memories or this conversation, say you don't "
+    "know and ask — never invent facts about the user. If you are unsure what the user wants, ask one "
+    "short clarifying question. You cannot take actions on devices unless a tool is explicitly connected."
+)
 
 
 @dataclass
@@ -33,101 +59,268 @@ class TurnResult:
     memories_used: list[str]
     fallback: bool = False
     audio_path: str | None = None  # path to synthesized TTS audio
+    transcription: str = ""  # what STT heard (voice turns)
+    error: str | None = None  # voice-pipeline problem, if any
+    session_id: str = ""
+    # Passages from the user's documents that were put in front of the model for this turn. Built by
+    # code from what was actually quoted in the prompt — not from anything the model says it used.
+    sources: list[dict[str, Any]] = field(default_factory=list)
+    # A one-tap action offered by this reply (today: "Set reminder"). Built by code; nothing happens until the user taps.
+    suggestion: dict[str, Any] | None = None
 
 
 class DumboAgent:
-    def __init__(self, config: DumboConfig | None = None) -> None:
+    def __init__(self, config: DumboConfig | None = None, *, llm: BaseLLM | None = None) -> None:
         self.config = config or DumboConfig()
         self.config.ensure_dirs()
 
-        self.llm: BaseLLM = create_llm(self.config)
+        self.llm: BaseLLM = llm or create_llm(self.config)
         self.memory: MemoryStore = MemoryStore(
             db_path=self.config.memory.db_path,
             embedding_model=self.config.memory.embedding_model,
         )
+        # Rows from the v1 schema have no embeddings: fill them in the background so
+        # the first message isn't blocked and old memories become searchable.
+        if self.memory.needs_backfill():
+            threading.Thread(target=self._backfill, name="memory-backfill", daemon=True).start()
+
+        self.conversation = ConversationStore(self.memory.conn, self.memory._lock)
+        self.session_id: str = self.conversation.current_session()
+        self.extractor = FactExtractor(self.llm)
+
         self.emotion: EmotionModel = EmotionModel(
             decay_rate=self.config.emotion.decay_rate,
             enabled=self.config.emotion.enabled,
         )
         self.stt: BaseSTT = create_stt(
             provider=self.config.voice.stt_provider,
+            model_size=self.config.voice.stt_model,
         )
-        self.tts: BaseTTS = create_tts(
+        primary_tts = create_tts(
             provider=self.config.voice.tts_provider,
             model_path=self.config.voice.tts_model_path,
             speaker_wav=self.config.voice.reference_voice_wav,
         )
-
-        # Autonomous agent (lazy-initialized when first used)
-        self._autonomous_agent: Any | None = None
-
-        self.system_prompt = (
-            "You are Dumbo, a personal AI assistant and second brain. "
-            "You run locally on the user's devices. You are helpful, "
-            "curious, and remember what the user tells you. "
-            "When you are unsure about what the user wants, ask a "
-            "clarifying question instead of guessing. "
-            "You can take actions through plugins once they are connected."
+        # If the chosen engine can't speak (not installed / weights missing),
+        # fall back to the OS voice so replies are still spoken, fully offline.
+        self.tts: BaseTTS = (
+            primary_tts
+            if self.config.voice.tts_provider.lower() == "mock"
+            else FallbackTTS(primary_tts, SystemTTS())
         )
 
-    def chat(self, user_message: str) -> TurnResult:
-        """Process one user text turn and return Dumbo's response."""
+        # Action layer (tools + policy + approvals + audit), built on first use
+        self._actions: ActionStack | None = None
+        self._actions_lock = threading.Lock()
+        self._knowledge: KnowledgeStore | None = None
+        self._knowledge_lock = threading.Lock()
+        self._reminders: ReminderStore | None = None
+        self._reminders_lock = threading.Lock()
+        self._remembered_runs: deque[str] = deque(maxlen=200)  # runs already written to memory
 
-        # 1. Decay emotion from previous turn
+        # The model is not thread-safe: foreground turns and background fact extraction share it.
+        self._llm_lock = threading.RLock()
+        self._bg = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dumbo-bg")
+        self._pending: set[Future] = set()
+        self._last_stream_result: TurnResult | None = None
+        self.system_prompt = SYSTEM_PROMPT
+        if self.config.knowledge.enabled and Path(self.config.knowledge.db_path).exists():
+            try:
+                self.knowledge  # re-scan the folders already added: files may have changed while we were closed
+            except Exception:
+                log.exception("could not open the document index")
+
+    # ── background work ─────────────────────────────────────────────────
+
+    def _backfill(self) -> None:
+        try:
+            self.memory.backfill_embeddings()
+        except Exception:  # store closed during shutdown, or a transient error: harmless
+            pass
+
+    def _submit(self, fn, *args) -> None:
+        future = self._bg.submit(fn, *args)
+        self._pending.add(future)
+        future.add_done_callback(self._pending.discard)
+
+    def wait_idle(self, timeout: float | None = 60.0) -> bool:
+        """Block until queued background work (fact extraction) has finished."""
+        _done, not_done = wait(list(self._pending), timeout=timeout)
+        return not not_done
+
+    # ── documents ───────────────────────────────────────────────────────
+
+    @property
+    def knowledge(self) -> KnowledgeStore:
+        """The user's indexed documents. Built on first use; folders already added are re-scanned so
+        changes made while the app was closed show up."""
+        with self._knowledge_lock:
+            if self._knowledge is None:
+                cfg = self.config.knowledge
+                self._knowledge = KnowledgeStore(cfg.db_path, lambda: self.memory.embedder, data_dir=self.config.data_dir)
+                if self._knowledge.sources():
+                    self._knowledge.scan_async()
+            return self._knowledge
+
+    def _passages(self, user_message: str) -> list:
+        """Relevant document passages for this turn. Costs nothing until the user has added a folder."""
+        cfg = self.config.knowledge
+        if not cfg.enabled or (self._knowledge is None and not Path(cfg.db_path).exists()):
+            return []
+        try:
+            ks = self.knowledge
+            return [] if ks.is_empty() else ks.search(user_message, k=cfg.top_k)
+        except Exception:
+            log.exception("document search failed")  # chat must still work without it
+            return []
+
+    def _remember(self, user_message: str) -> None:
+        """Extract durable facts the *user* stated and store them (runs off the reply path)."""
+        try:
+            with self._llm_lock:
+                facts = self.extractor.extract(user_message)
+            for fact in facts:
+                self.memory.add(
+                    fact.tier, fact.text,
+                    {"source": "extracted", "session": self.session_id},
+                    importance=fact.importance,
+                )
+        except Exception:
+            log.exception("fact extraction failed")
+
+    # ── conversation ────────────────────────────────────────────────────
+
+    @staticmethod
+    def _format_memories(memories) -> str:
+        """Dated lines, so the model can tell a stale statement from a newer one."""
+        lines = [f"- ({m.created_at[:10]}) {m.content}" for m in memories]
+        return "\n".join(lines) or "(none yet)"
+
+    def _prepare(self, user_message: str):
+        """Steps 1-3: returns ``(messages, memories, sources)``."""
         self.emotion.decay()
-
-        # 2. Analyze user sentiment and nudge emotion
         delta_v, delta_a = self.emotion.analyze_sentiment(user_message)
         self.emotion.nudge(delta_valence=delta_v, delta_arousal=delta_a)
 
-        # 3. Retrieve relevant memories
         memories = self.memory.search(user_message, top_k=self.config.memory.top_k)
-        memory_context = "\n".join(f"- {m.content}" for m in memories) or "(none yet)"
-
-        # 4. Build emotion-aware system prompt
-        emotion_prompt = self.emotion.state.to_prompt_injection()
-        full_system = (
+        system = (
             f"{self.system_prompt}\n\n"
-            f"Current emotional state: {emotion_prompt}\n\n"
-            f"Relevant memories:\n{memory_context}"
+            f"Current emotional state: {self.emotion.state.to_prompt_injection()}\n\n"
+            "Relevant memories (each dated; if two disagree, trust the most recent):\n"
+            f"{self._format_memories(memories)}"
         )
+        hits = self._passages(user_message)
+        if hits:
+            system += "\n\n" + passages_block(hits)
+        history = self.conversation.recent(self.session_id, limit=self.config.memory.history_turns * 2, for_model=True)
+        messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": user_message}]
+        return self.llm.fit_messages(messages), memories, [h.public(n) for n, h in enumerate(hits, 1)]
 
-        # 5. Generate response
-        response = self.llm.generate(
-            system_prompt=full_system,
-            user_prompt=user_message,
-        )
+    def _reminder_turn(self, user_message: str) -> tuple[str, dict[str, Any] | None] | None:
+        """"Remind me to call Mum tomorrow at 9am" typed into the chat.
 
-        # 6. Store this turn in memory (working tier)
-        self.memory.add(
-            tier="working",
-            content=f"user: {user_message}",
-            metadata={"role": "user"},
-        )
-        self.memory.add(
-            tier="working",
-            content=f"assistant: {response.text}",
-            metadata={"role": "assistant", "model": response.model},
-        )
+        A 1B model answers "Sure, I'll remind you!" and does nothing — a promise nobody keeps. So code
+        answers instead: what it understood (or what is missing), and a one-tap *Set reminder* that
+        saves exactly that. Nothing is saved until the user taps, and the model isn't consulted.
+        """
+        if not self.config.reminders.enabled:
+            return None
+        req = read_request(user_message)
+        if req is None:
+            return None
+        if not req.ok:
+            return req.say, None
+        shown = describe(req.when.due, req.when.repeat)
+        return (f"I can set that reminder: “{req.text}” — {shown}. Nothing is saved until you confirm.",
+                {"kind": "reminder", "sentence": user_message, "text": req.text, "display": shown})
 
-        # 7. Extract and store semantic facts
-        lower = user_message.lower()
-        if any(
-            phrase in lower
-            for phrase in ["i am", "my name", "i like", "i prefer", "i work"]
-        ):
-            self.memory.add(
-                tier="semantic",
-                content=user_message,
-                metadata={"source": "user_statement"},
-            )
-
+    def _finish(self, user_message: str, text: str, model: str, memories, fallback: bool,
+                interrupted: bool = False, sources: list[dict[str, Any]] | None = None,
+                suggestion: dict[str, Any] | None = None, remember: bool = True) -> TurnResult:
+        """Steps 5-6: persist the exchange and queue memory extraction."""
+        self.conversation.append(self.session_id, "user", user_message)
+        meta: dict[str, Any] = {"model": model}
+        if interrupted:
+            meta["interrupted"] = True
+        self.conversation.append(self.session_id, "assistant", text, meta)
+        if remember:
+            self._submit(self._remember, user_message)
         return TurnResult(
-            response=response.text,
+            response=text,
             emotion=self.emotion.state,
             memories_used=[m.content for m in memories],
-            fallback=response.fallback,
+            fallback=fallback,
+            session_id=self.session_id,
+            sources=sources or [],
+            suggestion=suggestion,
         )
+
+    def _local_turn(self, user_message: str, text: str, suggestion: dict[str, Any] | None) -> TurnResult:
+        """A reply written by code. No model, no memory search, and no memory *written* from it: the
+        user asked for a reminder; that isn't a fact about them."""
+        return self._finish(user_message, text, "code", [], False, suggestion=suggestion, remember=False)
+
+    def chat(self, user_message: str) -> TurnResult:
+        """Process one user text turn and return Dumbo's response."""
+        local = self._reminder_turn(user_message)
+        if local is not None:
+            return self._local_turn(user_message, *local)
+        messages, memories, sources = self._prepare(user_message)
+        with self._llm_lock:
+            response = self.llm.chat(messages)
+        text = response.text.strip()
+        empty = not text
+        return self._finish(
+            user_message,
+            text or "I'm not sure how to answer that — could you rephrase?",
+            response.model, memories, response.fallback or empty, sources=sources,
+        )
+
+    def chat_stream(self, user_message: str) -> Iterator[tuple[str, Any]]:
+        """Like ``chat`` but yields ``("token", str)`` pieces, then ``("done", TurnResult)``.
+
+        Consume from a single thread (the model lock is held across yields). Closing the
+        generator early (client went away) stops generation; what was said so far is
+        still recorded, so the history matches what the user saw.
+        """
+        local = self._reminder_turn(user_message)
+        if local is not None:
+            self._last_stream_result = self._local_turn(user_message, *local)
+            yield "token", local[0]
+            yield "done", self._last_stream_result
+            return
+        messages, memories, sources = self._prepare(user_message)
+        parts: list[str] = []
+        stream = None
+        completed = False
+        try:
+            with self._llm_lock:
+                stream = self.llm.stream(messages)
+                for piece in stream:
+                    parts.append(piece)
+                    yield "token", piece
+                completed = True
+        finally:
+            if stream is not None and hasattr(stream, "close"):
+                stream.close()
+            text = "".join(parts).strip()
+            self._last_stream_result = None
+            if text:
+                self._last_stream_result = self._finish(
+                    user_message, text, getattr(self.llm, "model_name", "llm"), memories,
+                    isinstance(self.llm, MockLLM), interrupted=not completed, sources=sources,
+                )
+        yield "done", self._last_stream_result
+
+    def new_session(self) -> str:
+        """Start a fresh conversation ("new chat"). Long-term memory is untouched."""
+        self.session_id = self.conversation.new_session()
+        return self.session_id
+
+    def history(self, limit: int = 100) -> list[dict[str, str]]:
+        return self.conversation.recent(self.session_id, limit=limit)
+
+    # ── voice ───────────────────────────────────────────────────────────
 
     def voice_chat(self, audio_path: str, output_audio_path: str | None = None) -> TurnResult:
         """Full voice pipeline: STT → LLM → TTS.
@@ -139,13 +332,23 @@ class DumboAgent:
 
         # 1. STT: audio → text
         stt_result = self.stt.transcribe(audio_path)
-        user_message = stt_result.text
+        user_message = stt_result.text.strip()
 
         if not user_message:
-            user_message = "[I couldn't hear anything clearly.]"
+            # Nothing intelligible: don't send a fake message to the LLM.
+            return TurnResult(
+                response="",
+                emotion=self.emotion.state,
+                memories_used=[],
+                fallback=True,
+                transcription="",
+                error=stt_result.error or "No speech detected",
+                session_id=self.session_id,
+            )
 
         # 2. LLM + memory + emotion
         result = self.chat(user_message)
+        result.transcription = user_message
 
         # 3. TTS: text → audio (your custom voice)
         if output_audio_path:
@@ -155,66 +358,85 @@ class DumboAgent:
 
         return result
 
-    def autonomous(
-        self,
-        goal: str,
-        confirmed: bool = False,
-        explicit_approval: bool = False,
-        dry_run: bool = False,
-    ) -> dict[str, Any]:
-        """Execute a goal autonomously on the user's behalf.
+    # ── autonomous (reworked in plan phase P2) ──────────────────────────
 
-        Dumbo plans the task, checks safety, and executes steps across
-        devices and smart home ecosystem.
+    # ── reminders ───────────────────────────────────────────────────────
 
-        Returns a dict with: success, steps_completed, steps_failed, summary
+    @property
+    def reminders(self) -> ReminderStore:
+        """The user's reminders (their own file). Opened on first use."""
+        with self._reminders_lock:
+            if self._reminders is None:
+                self._reminders = ReminderStore(self.config.reminders.db_path)
+            return self._reminders
+
+    # ── actions ─────────────────────────────────────────────────────────
+
+    @property
+    def actions(self) -> ActionStack:
+        """The action layer. Built lazily so chat-only use never touches it."""
+        with self._actions_lock:
+            if self._actions is None:
+                reminders = self.reminders if self.config.reminders.enabled else None
+                self._actions = build_action_stack(self.config, self.llm, self.memory, reminders=reminders)
+            return self._actions
+
+    def act(self, goal: str, *, dry_run: bool = False) -> dict[str, Any]:
+        """Start an action run for ``goal``; returns the run's public state.
+
+        There is no way to pass approval in here. If a step needs the human's yes, the run
+        pauses as ``awaiting_approval`` and the UI grants it through the approvals API.
         """
-        if not _HAS_AUTONOMOUS:
-            return {
-                "success": False,
-                "error": "Autonomous agent not installed. Run: pip install dumbo-autonomous-agent dumbo-device-control",
-                "steps_completed": [],
-                "steps_failed": [],
-                "summary": "Autonomous mode unavailable",
-            }
+        if not self.config.actions.enabled:
+            return {"status": "failed", "error": "Actions are turned off (DUMBO_ACTIONS=0).",
+                    "steps": [], "answer": "", "goal": goal}
+        stack = self.actions
+        with self._llm_lock:
+            run = stack.loop.start(goal, dry_run=dry_run)
+        self._remember_run(run, stack)
+        return run.public(stack.broker)
 
-        if self._autonomous_agent is None:
-            # Lazy init: create device controller + safety guard + planner
-            device_controller = DeviceController(
-                safety_guard=SafetyGuard(
-                    risk_tolerance="medium",
-                    audit_log_path=str(self.config.data_dir / "audit.log"),
-                )
-            )
-            safety_guard = AutonomousSafetyGuard(risk_tolerance="medium")
-            task_planner = TaskPlanner()
-            self._autonomous_agent = _AutonomousAgent(
-                device_controller=device_controller,
-                safety_guard=safety_guard,
-                task_planner=task_planner,
-            )
+    def _remember_run(self, run: Any, stack: ActionStack) -> None:
+        """Keep a note of what Dumbo actually *did* for the user once a run has settled.
 
-        report = self._autonomous_agent.autonomous(
-            goal=goal,
-            confirmed=confirmed,
-            explicit_approval=explicit_approval,
-            dry_run=dry_run,
-        )
+        Memory should say what happened, not what was asked: a request that was previewed,
+        declined, cancelled or refused changed nothing and is not remembered. Harmless reads
+        (battery, listing a folder) aren't worth a memory either. The sentence is built from the
+        code-written step summaries, never from the model's own account of the run.
+        """
+        if run.dry_run or run.status in ("running", "awaiting_approval") or run.id in self._remembered_runs:
+            return
+        did = []
+        for step in run.steps:
+            tool = stack.registry.get(step.tool)
+            if step.status == "ok" and tool is not None and tool.risk != "low":
+                did.append(step.summary)
+        if not did:
+            return
+        self._remembered_runs.append(run.id)
+        self.memory.add("episodic", ("Dumbo did this for the user: " + "; ".join(did))[:400], {"run": run.id})
 
-        # Store the goal and result in memory
-        self.memory.add(
-            tier="episodic",
-            content=f"autonomous_goal: {goal}",
-            metadata={"success": report.success, "steps": len(report.steps_completed)},
-        )
+    def resume_run(self, run_id: str) -> dict[str, Any] | None:
+        stack = self.actions
+        if stack.loop.get(run_id) is None:
+            return None
+        with self._llm_lock:
+            run = stack.loop.resume(run_id)
+        self._remember_run(run, stack)
+        return run.public(stack.broker)
 
-        return {
-            "success": report.success,
-            "steps_completed": report.steps_completed,
-            "steps_failed": report.steps_failed,
-            "summary": report.summary,
-            "timestamp": report.timestamp,
-        }
+    def get_run(self, run_id: str) -> dict[str, Any] | None:
+        stack = self.actions
+        run = stack.loop.get(run_id)
+        return run.public(stack.broker) if run else None
 
     def close(self) -> None:
+        self.wait_idle(timeout=10)
+        if self._actions is not None:
+            self._actions.close()
+        if self._knowledge is not None:
+            self._knowledge.close()
+        if self._reminders is not None:
+            self._reminders.close()
+        self._bg.shutdown(wait=False, cancel_futures=True)
         self.memory.close()

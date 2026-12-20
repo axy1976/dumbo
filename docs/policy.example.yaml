@@ -1,0 +1,42 @@
+# Dumbo action policy — copy to ~/.dumbo/policy.yaml to customise.
+#
+# Built in (you cannot turn these off): unknown risk is denied; critical tools are denied;
+# medium/high tools need your approval; low-risk tools run; keys/credentials/Dumbo's own data
+# are never readable by the model. Rules below can only *adjust* that baseline:
+#
+#   effect: allow   relax "ask" to "run without asking"   (never overrides a deny or "critical")
+#   effect: ask     always ask, even for a low-risk tool
+#   effect: deny    block outright                         (the strictest matching rule always wins)
+#
+# If this file has any error, the WHOLE file is ignored and the built-in policy applies; the app's
+# /api/tools shows policy_error so you know. After a run has read outside content (a file, a web
+# page, an MCP result) an "allow" no longer auto-approves anything above low risk.
+#
+# Conditions are a tiny safe language: and / or / not, == != < <= > >= in, strings/numbers/lists,
+# the variables below, params['key'], and the helpers startswith() endswith() contains()
+# contains_any() endswith_any() lower(). Nothing else is accepted.
+#
+# Variables: tool  domain  risk  source  tainted  server  params
+
+name: my-policy
+
+rules:
+  - name: let-me-change-the-volume-freely
+    effect: allow
+    reason: Volume changes are harmless and easy to undo
+    condition: "tool == 'device.volume' and not tainted"
+
+  - name: apps-i-open-all-the-time
+    effect: allow
+    reason: These apps are fine to open without asking
+    condition: "tool == 'device.open_app' and params['app_name'] in ['Calculator', 'Notes', 'Safari', 'Spotify']"
+
+  - name: never-text-this-number
+    effect: deny
+    reason: Blocked by me
+    condition: "tool == 'comms.send_message' and startswith(params['to'], '+1 900')"
+
+  - name: always-ask-before-reading-my-finances-folder
+    effect: ask
+    reason: Finance files are sensitive
+    condition: "contains(lower(params['path']), '/finance')"

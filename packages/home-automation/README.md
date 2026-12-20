@@ -1,3 +1,9 @@
+> **DEPRECATED (2026-12-20).** This package is no longer imported by Dumbo. Its safety layer
+> had `eval()`-based policy conditions, `shell=True` / string-built AppleScript, caller-supplied
+> approval flags and a crash on the CRITICAL path (see `BUILD_LOG.md` Entry 19, findings F5/F6,
+> and Entry 23). The replacement lives in `packages/core/dumbo/actions/`. It is kept only so the
+> original code stays readable; do not run it. Safe to delete once you have looked.
+
 # Dumbo Home Automation
 
 Smart home ecosystem bridge for Dumbo. Connects to Matter/Thread devices,

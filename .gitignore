@@ -44,3 +44,7 @@ ios/Flutter/Flutter.app
 
 # OS
 Thumbs.db
+
+# Rust / Tauri build output
+target/
+apps/desktop/src-tauri/gen/

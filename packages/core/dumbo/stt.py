@@ -20,6 +20,7 @@ class STTResult:
     duration_seconds: float | None = None
     provider: str = "mock"
     fallback: bool = False
+    error: str | None = None
 
 
 class BaseSTT(ABC):
@@ -56,21 +57,27 @@ class FasterWhisperSTT(BaseSTT):
                 "faster-whisper not installed. Run: pip install faster-whisper"
             ) from exc
 
-        self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
+        try:
+            self._model = WhisperModel(
+                self.model_size, device="cpu", compute_type="int8", local_files_only=True
+            )
+        except Exception:
+            # Not cached yet (first run only): download once, then it's local.
+            self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
         return self._model
 
     def transcribe(self, audio_path: str, **kwargs: Any) -> STTResult:
         try:
             model = self._load()
-        except ImportError as exc:
+            segments, info = model.transcribe(audio_path, beam_size=5, vad_filter=True)
+            text = " ".join(seg.text for seg in segments).strip()
+        except Exception as exc:  # missing package, model not downloaded/offline, bad audio…
             return STTResult(
                 text="",
                 provider="faster-whisper",
                 fallback=True,
+                error=f"{type(exc).__name__}: {exc}",
             )
-
-        segments, info = model.transcribe(audio_path, beam_size=5)
-        text = " ".join(seg.text for seg in segments).strip()
 
         return STTResult(
             text=text,

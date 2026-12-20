@@ -1,4 +1,7 @@
-"""MCP (Model Context Protocol) client for Dumbo.
+"""MCP (Model Context Protocol) config reader — LEGACY, listing only.
+
+Superseded by ``dumbo.actions.mcp_bridge`` (official SDK, approvals, untrusted-output tagging).
+This hand-rolled client skipped the ``initialized`` handshake and is no longer used to run tools.
 
 Connects Dumbo to any MCP server — filesystem, GitHub, Slack, Linear, Notion,
 Home Assistant, and more. All MCP servers run locally or on your own infrastructure.
@@ -79,7 +82,7 @@ class MCPClient:
         if server._process is not None:
             return True  # already running
 
-        env = {**subprocess.os.environ, **server.env}
+        env = {**{k: v for k, v in subprocess.os.environ.items() if k != "DUMBO_API_TOKEN"}, **server.env}
         try:
             server._process = subprocess.Popen(
                 [server.command, *server.args],

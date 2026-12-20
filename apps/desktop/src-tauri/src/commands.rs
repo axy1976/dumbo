@@ -1,10 +1,8 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::process::{Command, Stdio, Child};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader};
 use std::sync::Mutex;
 use once_cell::sync::Lazy;
-use tauri::AppHandle;
 
 /// Global sidecar manager — one persistent Python process per app instance.
 /// Replaces the old subprocess-per-call pattern (which had 10-14s model load tax).
@@ -12,8 +10,31 @@ static SIDECAR: Lazy<Mutex<Option<Sidecar>>> = Lazy::new(|| Mutex::new(None));
 
 struct Sidecar {
     child: Child,
-    port: u16,
     base_url: String,
+    /// Per-launch bearer token. Lives only in this process's memory and in the
+    /// sidecar's environment — never written to disk, never sent to the webview.
+    token: String,
+}
+
+/// 256 bits from the OS CSPRNG, hex-encoded.
+fn generate_token() -> Result<String, String> {
+    let mut bytes = [0u8; 32];
+    getrandom::getrandom(&mut bytes).map_err(|e| format!("could not generate API token: {}", e))?;
+    Ok(bytes.iter().map(|b| format!("{:02x}", b)).collect())
+}
+
+/// The running sidecar's token (every request except /api/health needs it).
+pub(crate) fn current_token() -> Result<String, String> {
+    let guard = SIDECAR.lock().map_err(|e| e.to_string())?;
+    guard
+        .as_ref()
+        .map(|s| s.token.clone())
+        .ok_or_else(|| "sidecar is not running".to_string())
+}
+
+/// The running sidecar's address, or `None` — unlike `get_sidecar` this never starts one.
+pub(crate) fn running_base() -> Option<String> {
+    SIDECAR.lock().ok()?.as_ref().map(|s| s.base_url.clone())
 }
 
 /// Find a free TCP port on localhost.
@@ -28,14 +49,22 @@ fn find_free_port() -> Result<u16, String> {
 /// Start the Python dumbo-core sidecar as a persistent HTTP server.
 fn start_sidecar() -> Result<Sidecar, String> {
     let port = find_free_port()?;
+    let token = generate_token()?;
 
     // Find the Python executable (venv or system).
-    let python = std::env::var("DUMBO_PYTHON")
-        .unwrap_or_else(|_| "python3".to_string());
-
     // Path to dumbo-core directory.
     let module_dir = std::env::var("DUMBO_MODULE_DIR")
-        .unwrap_or_else(|_| "packages/core".to_string());
+        .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/core").to_string());
+
+    // Python: $DUMBO_PYTHON, else <module_dir>/.venv/bin/python, else system python3.
+    let python = std::env::var("DUMBO_PYTHON").unwrap_or_else(|_| {
+        let venv = std::path::Path::new(&module_dir).join(".venv/bin/python");
+        if venv.exists() {
+            venv.to_string_lossy().into_owned()
+        } else {
+            "python3".to_string()
+        }
+    });
 
     // Start the Python sidecar HTTP server.
     let mut child = Command::new(&python)
@@ -44,6 +73,9 @@ fn start_sidecar() -> Result<Sidecar, String> {
         .arg("dumbo.sidecar")
         .arg("--port")
         .arg(port.to_string())
+        .arg("--parent-pid")
+        .arg(std::process::id().to_string())
+        .env("DUMBO_API_TOKEN", &token)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -55,7 +87,7 @@ fn start_sidecar() -> Result<Sidecar, String> {
         let reader = BufReader::new(stdout);
         for line in reader.lines() {
             if let Ok(l) = line {
-                tracing::debug!("[sidecar stdout] {}", l);
+                eprintln!("[sidecar] {}", l);
             }
         }
     });
@@ -65,7 +97,7 @@ fn start_sidecar() -> Result<Sidecar, String> {
         let reader = BufReader::new(stderr);
         for line in reader.lines() {
             if let Ok(l) = line {
-                tracing::warn!("[sidecar stderr] {}", l);
+                eprintln!("[sidecar] {}", l);
             }
         }
     });
@@ -88,7 +120,7 @@ fn start_sidecar() -> Result<Sidecar, String> {
             return Err("sidecar exited during startup".to_string());
         }
 
-        match client.get(&format!("{}/health", base_url)).send() {
+        match client.get(&format!("{}/api/health", base_url)).send() {
             Ok(resp) if resp.status().is_success() => {
                 ready = true;
                 break;
@@ -102,11 +134,12 @@ fn start_sidecar() -> Result<Sidecar, String> {
         return Err("sidecar did not become ready within 60s".to_string());
     }
 
-    Ok(Sidecar { child, port, base_url })
+    eprintln!("[dumbo] sidecar ready at {}", base_url);
+    Ok(Sidecar { child, base_url, token })
 }
 
 /// Get or start the global sidecar.
-fn get_sidecar() -> Result<String, String> {
+pub(crate) fn get_sidecar() -> Result<String, String> {
     let mut guard = SIDECAR.lock().map_err(|e| e.to_string())?;
     if let Some(ref sidecar) = *guard {
         return Ok(sidecar.base_url.clone());
@@ -118,8 +151,8 @@ fn get_sidecar() -> Result<String, String> {
     Ok(base_url)
 }
 
-#[derive(Debug, Serialize)]
-struct DumboConfigResponse {
+#[derive(Debug, Serialize, Deserialize)]
+pub struct DumboConfigResponse {
     provider: String,
     model_path: Option<String>,
     memory_db: String,
@@ -131,34 +164,34 @@ struct DumboConfigResponse {
 }
 
 #[derive(Debug, Deserialize)]
-struct ChatInput {
+pub struct ChatInput {
     message: String,
 }
 
-#[derive(Debug, Serialize)]
-struct ChatOutput {
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ChatOutput {
     response: String,
     emotion: EmotionState,
     memories_used: Vec<String>,
     fallback: bool,
 }
 
-#[derive(Debug, Serialize, Clone)]
-struct EmotionState {
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct EmotionState {
     valence: f64,
     arousal: f64,
     dominance: f64,
 }
 
 #[derive(Debug, Deserialize)]
-struct SpeakInput {
+pub struct SpeakInput {
     text: String,
     provider: Option<String>,
     voice: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
-struct SpeakOutput {
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SpeakOutput {
     audio_path: Option<String>,
     provider: String,
     duration_seconds: Option<f64>,
@@ -166,13 +199,13 @@ struct SpeakOutput {
 }
 
 #[derive(Debug, Deserialize)]
-struct VoiceInput {
+pub struct VoiceInput {
     audio: String,
     output: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
-struct VoiceOutput {
+#[derive(Debug, Serialize, Deserialize)]
+pub struct VoiceOutput {
     transcription: String,
     response: String,
     emotion: EmotionState,
@@ -182,15 +215,13 @@ struct VoiceOutput {
 }
 
 #[derive(Debug, Deserialize)]
-struct AutonomousInput {
+pub struct AutonomousInput {
     goal: String,
-    confirmed: Option<bool>,
-    explicit_approval: Option<bool>,
     dry_run: Option<bool>,
 }
 
-#[derive(Debug, Serialize)]
-struct AutonomousOutput {
+#[derive(Debug, Serialize, Deserialize)]
+pub struct AutonomousOutput {
     success: bool,
     steps_completed: Vec<String>,
     steps_failed: Vec<String>,
@@ -212,6 +243,7 @@ fn sidecar_post<T: serde::de::DeserializeOwned>(
 
     let resp = client
         .post(&format!("{}{}", base_url, path))
+        .bearer_auth(current_token()?)
         .json(body)
         .send()
         .map_err(|e| format!("sidecar request failed: {}", e))?;
@@ -236,6 +268,7 @@ fn sidecar_get<T: serde::de::DeserializeOwned>(
 
     let resp = client
         .get(&format!("{}{}", base_url, path))
+        .bearer_auth(current_token()?)
         .send()
         .map_err(|e| format!("sidecar request failed: {}", e))?;
 
@@ -247,68 +280,172 @@ fn sidecar_get<T: serde::de::DeserializeOwned>(
         .map_err(|e| format!("failed to parse sidecar response: {}", e))
 }
 
-#[tauri::command]
-fn dumbo_config() -> Result<DumboConfigResponse, String> {
-    let base_url = get_sidecar()?;
-    let cfg: DumboConfigResponse = sidecar_get(&base_url, "/api/config")?;
-    Ok(cfg)
+/// Run blocking sidecar work (process spawn, HTTP) off the UI/async threads.
+pub(crate) async fn blocking<T, F>(f: F) -> Result<T, String>
+where
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+    T: Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn dumbo_chat(input: ChatInput) -> Result<ChatOutput, String> {
-    let base_url = get_sidecar()?;
-    let body = serde_json::json!({
-        "message": input.message,
-    });
-    let out: ChatOutput = sidecar_post(&base_url, "/api/chat", &body)?;
-    Ok(out)
+pub async fn dumbo_config() -> Result<DumboConfigResponse, String> {
+    blocking(|| {
+        let base_url = get_sidecar()?;
+        sidecar_get(&base_url, "/api/config")
+    })
+    .await
 }
 
 #[tauri::command]
-fn dumbo_speak(input: SpeakInput) -> Result<SpeakOutput, String> {
-    let base_url = get_sidecar()?;
-    let body = serde_json::json!({
-        "text": input.text,
-        "provider": input.provider,
-        "voice": input.voice,
-    });
-    let out: SpeakOutput = sidecar_post(&base_url, "/api/speak", &body)?;
-    Ok(out)
+pub async fn dumbo_chat(input: ChatInput) -> Result<ChatOutput, String> {
+    blocking(move || {
+        let base_url = get_sidecar()?;
+        let body = serde_json::json!({ "message": input.message });
+        sidecar_post(&base_url, "/api/chat", &body)
+    })
+    .await
 }
 
 #[tauri::command]
-fn dumbo_voice(input: VoiceInput) -> Result<VoiceOutput, String> {
-    let base_url = get_sidecar()?;
-    let body = serde_json::json!({
-        "audio": input.audio,
-        "output": input.output,
-    });
-    let out: VoiceOutput = sidecar_post(&base_url, "/api/voice", &body)?;
-    Ok(out)
+pub async fn dumbo_speak(input: SpeakInput) -> Result<SpeakOutput, String> {
+    blocking(move || {
+        let base_url = get_sidecar()?;
+        let body = serde_json::json!({
+            "text": input.text,
+            "provider": input.provider,
+            "voice": input.voice,
+        });
+        sidecar_post(&base_url, "/api/speak", &body)
+    })
+    .await
 }
 
 #[tauri::command]
-fn dumbo_autonomous(input: AutonomousInput) -> Result<AutonomousOutput, String> {
-    let base_url = get_sidecar()?;
-    let body = serde_json::json!({
-        "goal": input.goal,
-        "confirmed": input.confirmed.unwrap_or(false),
-        "explicit_approval": input.explicit_approval.unwrap_or(false),
-        "dry_run": input.dry_run.unwrap_or(false),
-    });
-    let out: AutonomousOutput = sidecar_post(&base_url, "/api/autonomous", &body)?;
-    Ok(out)
+pub async fn dumbo_voice(input: VoiceInput) -> Result<VoiceOutput, String> {
+    blocking(move || {
+        let base_url = get_sidecar()?;
+        let body = serde_json::json!({
+            "audio": input.audio,
+            "output": input.output,
+        });
+        sidecar_post(&base_url, "/api/voice", &body)
+    })
+    .await
 }
 
 #[tauri::command]
-fn dumbo_models() -> Result<Vec<ModelInfo>, String> {
-    let base_url = get_sidecar()?;
-    let out: Vec<ModelInfo> = sidecar_get(&base_url, "/api/models")?;
-    Ok(out)
+pub async fn dumbo_autonomous(input: AutonomousInput) -> Result<AutonomousOutput, String> {
+    blocking(move || {
+        let base_url = get_sidecar()?;
+        let body = serde_json::json!({
+            "goal": input.goal,
+            "dry_run": input.dry_run.unwrap_or(false),
+        });
+        sidecar_post(&base_url, "/api/autonomous", &body)
+    })
+    .await
+}
+
+// ── Voice (audio in/out as base64 so the webview never touches the filesystem) ──
+
+#[derive(Debug, Deserialize)]
+pub struct VoiceBytesInput {
+    /// WAV (16-bit PCM mono) recorded in the webview, base64-encoded.
+    pub audio_b64: String,
 }
 
 #[derive(Debug, Serialize)]
-struct ModelInfo {
+pub struct VoiceBytesOutput {
+    transcription: String,
+    response: String,
+    emotion: EmotionState,
+    memories_used: Vec<String>,
+    fallback: bool,
+    /// Spoken reply (WAV, base64) when the core could synthesise one.
+    audio_b64: Option<String>,
+    error: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct VoiceRaw {
+    transcription: String,
+    response: String,
+    emotion: EmotionState,
+    memories_used: Vec<String>,
+    fallback: bool,
+    #[allow(dead_code)]
+    audio_path: Option<String>,
+    error: Option<String>,
+}
+
+fn temp_wav(tag: &str) -> std::path::PathBuf {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!("dumbo-{tag}-{stamp}.wav"))
+}
+
+#[tauri::command]
+pub async fn dumbo_voice_b64(input: VoiceBytesInput) -> Result<VoiceBytesOutput, String> {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+    blocking(move || {
+        let bytes = B64.decode(input.audio_b64.as_bytes()).map_err(|e| format!("bad audio: {e}"))?;
+        let (inp, out) = (temp_wav("in"), temp_wav("out"));
+        std::fs::write(&inp, &bytes).map_err(|e| format!("could not save audio: {e}"))?;
+
+        let base_url = get_sidecar()?;
+        let body = serde_json::json!({
+            "audio": inp.to_string_lossy(),
+            "output": out.to_string_lossy(),
+        });
+        let res: Result<VoiceRaw, String> = sidecar_post(&base_url, "/api/voice", &body);
+        let audio_b64 = std::fs::read(&out).ok().map(|b| B64.encode(b));
+        let _ = std::fs::remove_file(&inp);
+        let _ = std::fs::remove_file(&out);
+
+        let v = res?;
+        Ok(VoiceBytesOutput {
+            transcription: v.transcription,
+            response: v.response,
+            emotion: v.emotion,
+            memories_used: v.memories_used,
+            fallback: v.fallback,
+            audio_b64,
+            error: v.error,
+        })
+    })
+    .await
+}
+
+#[derive(Debug, Serialize)]
+pub struct SpeakBytesOutput {
+    audio_b64: Option<String>,
+    provider: String,
+}
+
+#[tauri::command]
+pub async fn dumbo_speak_b64(text: String) -> Result<SpeakBytesOutput, String> {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
+    blocking(move || {
+        let out = temp_wav("tts");
+        let base_url = get_sidecar()?;
+        let body = serde_json::json!({ "text": text, "output": out.to_string_lossy() });
+        let res: Result<SpeakOutput, String> = sidecar_post(&base_url, "/api/speak", &body);
+        let audio_b64 = std::fs::read(&out).ok().map(|b| B64.encode(b));
+        let _ = std::fs::remove_file(&out);
+        let r = res?;
+        Ok(SpeakBytesOutput { audio_b64, provider: r.provider })
+    })
+    .await
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ModelInfo {
     name: String,
     size_mb: u32,
     ram_min_gb: u32,
@@ -316,13 +453,27 @@ struct ModelInfo {
     note: String,
 }
 
-/// Shutdown the sidecar when the app closes.
 #[tauri::command]
-fn dumbo_shutdown() -> Result<(), String> {
-    let mut guard = SIDECAR.lock().map_err(|e| e.to_string())?;
-    if let Some(mut sidecar) = guard.take() {
-        let _ = sidecar.child.kill();
-        let _ = sidecar.child.wait();
+pub async fn dumbo_models() -> Result<Vec<ModelInfo>, String> {
+    blocking(|| {
+        let base_url = get_sidecar()?;
+        sidecar_get(&base_url, "/api/models")
+    })
+    .await
+}
+
+/// Kill the sidecar (also called automatically when the app exits).
+pub fn shutdown_sidecar() {
+    if let Ok(mut guard) = SIDECAR.lock() {
+        if let Some(mut sidecar) = guard.take() {
+            let _ = sidecar.child.kill();
+            let _ = sidecar.child.wait();
+        }
     }
+}
+
+#[tauri::command]
+pub fn dumbo_shutdown() -> Result<(), String> {
+    shutdown_sidecar();
     Ok(())
 }

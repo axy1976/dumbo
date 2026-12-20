@@ -91,13 +91,12 @@ class KokoroTTS(BaseTTS):
     def synthesize(self, text: str, output_path: str, **kwargs: Any) -> TTSResult:
         try:
             kokoro = self._load()
-        except (ImportError, FileNotFoundError) as exc:
+            import soundfile as sf
+
+            audio, sample_rate = kokoro.synthesize(text)
+            sf.write(output_path, audio, sample_rate)
+        except Exception:  # not installed / weights missing / API mismatch → caller falls back
             return TTSResult(provider="kokoro", fallback=True, audio_path=None)
-
-        import soundfile as sf
-
-        audio, sample_rate = kokoro.synthesize(text)
-        sf.write(output_path, audio, sample_rate)
 
         duration = len(audio) / sample_rate
         return TTSResult(
@@ -333,6 +332,54 @@ class XTTSv2(BaseTTS):
             duration_seconds=info.duration,
             provider="xtts_v2",
         )
+
+
+class SystemTTS(BaseTTS):
+    """OS speech synthesis — fully local, no model downloads.
+
+    macOS: ``say``. Linux: ``espeak-ng`` / ``espeak``. Used as the automatic
+    fallback when the configured engine (Kokoro etc.) isn't available.
+    """
+
+    def synthesize(self, text: str, output_path: str, **kwargs: Any) -> TTSResult:
+        import shutil
+        import subprocess
+        import sys
+        import wave
+
+        text = (text or "").strip()
+        if not text:
+            return TTSResult(provider="system", fallback=True)
+        try:
+            if sys.platform == "darwin" and shutil.which("say"):
+                cmd = ["say", "-o", output_path, "--data-format=LEI16@22050", "-f", "-"]
+                subprocess.run(cmd, input=text.encode(), check=True, timeout=120)
+            else:
+                exe = shutil.which("espeak-ng") or shutil.which("espeak")
+                if not exe:
+                    return TTSResult(provider="system", fallback=True)
+                subprocess.run([exe, "-w", output_path, text], check=True, timeout=120)
+            with wave.open(output_path, "rb") as w:
+                rate = w.getframerate()
+                dur = w.getnframes() / float(rate)
+        except Exception:
+            return TTSResult(provider="system", fallback=True)
+        return TTSResult(audio_path=output_path, sample_rate=rate, duration_seconds=dur, provider="system")
+
+
+class FallbackTTS(BaseTTS):
+    """Try ``primary``; if it can't produce audio, use ``secondary``."""
+
+    def __init__(self, primary: BaseTTS, secondary: BaseTTS) -> None:
+        self.primary = primary
+        self.secondary = secondary
+
+    def synthesize(self, text: str, output_path: str, **kwargs: Any) -> TTSResult:
+        res = self.primary.synthesize(text, output_path, **kwargs)
+        if res.audio_path:
+            return res
+        alt = self.secondary.synthesize(text, output_path, **kwargs)
+        return alt if alt.audio_path else res
 
 
 def create_tts(

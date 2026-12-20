@@ -1,0 +1,369 @@
+{
+ "_about": "Hand-written BEFORE any tuning of the knowledge search, against this repo's own documents. 'files' lists every document where the answer genuinely lives; 'expect' is a regex the retrieved passage must match (so a hit means the answer text itself was retrieved, not just the right file). kind: exact = shares key words with the answer; paraphrase = different wording; none = no answer exists in the corpus (the right behaviour is to retrieve nothing); chitchat = small talk (also nothing).",
+ "questions": [
+  {
+   "id": "audit-where",
+   "kind": "paraphrase",
+   "q": "Where does Dumbo keep a record of every action it takes?",
+   "files": [
+    "ARCHITECTURE.md",
+    "BUILD_LOG.md"
+   ],
+   "expect": "audit\\.log",
+   "ans": "audit\\.log|~/\\.dumbo"
+  },
+  {
+   "id": "stt-model",
+   "kind": "exact",
+   "q": "Which speech-to-text model does Dumbo use?",
+   "files": [
+    "ARCHITECTURE.md",
+    "MARKET_POSITION.md",
+    "RESEARCH_SYNTHESIS.md"
+   ],
+   "expect": "faster-whisper",
+   "ans": "whisper"
+  },
+  {
+   "id": "sync-crypto",
+   "kind": "paraphrase",
+   "q": "How is data protected while it is being synced between devices?",
+   "files": [
+    "ARCHITECTURE.md"
+   ],
+   "expect": "TLS 1\\.3",
+   "ans": "TLS|E2E|end-to-end|encrypt"
+  },
+  {
+   "id": "gpl-tts",
+   "kind": "paraphrase",
+   "q": "Which voice engine option comes with a copyleft licence?",
+   "files": [
+    "ARCHITECTURE.md",
+    "MARKET_POSITION.md"
+   ],
+   "expect": "GPL",
+   "ans": "Piper"
+  },
+  {
+   "id": "wav-format",
+   "kind": "exact",
+   "q": "What audio format and sample rate should my voice recordings be in?",
+   "files": [
+    "packages/voice/README.md"
+   ],
+   "expect": "22\\.05 kHz",
+   "ans": "22\\.05|44\\.1|WAV|16-bit"
+  },
+  {
+   "id": "rec-length",
+   "kind": "paraphrase",
+   "q": "How many minutes of speech do I need to record for voice cloning?",
+   "files": [
+    "packages/voice/README.md"
+   ],
+   "expect": "30.60 minutes",
+   "ans": "30|45|60"
+  },
+  {
+   "id": "mic-blocked",
+   "kind": "paraphrase",
+   "q": "The microphone does nothing in the desktop app. What should I check?",
+   "files": [
+    "apps/desktop/README.md"
+   ],
+   "expect": "Microphone",
+   "ans": "Privacy|System Settings|permission|enable"
+  },
+  {
+   "id": "kokoro-py",
+   "kind": "exact",
+   "q": "Why won't kokoro install?",
+   "files": [
+    "apps/desktop/README.md"
+   ],
+   "expect": "Python . 3\\.12",
+   "ans": "3\\.12"
+  },
+  {
+   "id": "hf-warning",
+   "kind": "paraphrase",
+   "q": "Is the Hugging Face unauthenticated warning a problem?",
+   "files": [
+    "apps/desktop/README.md"
+   ],
+   "expect": "Harmless",
+   "ans": "harmless|not a problem|no problem|can ignore|fine"
+  },
+  {
+   "id": "commit-style",
+   "kind": "paraphrase",
+   "q": "How should I word my commit messages?",
+   "files": [
+    "CONTRIBUTING.md"
+   ],
+   "expect": "conventional commits",
+   "ans": "conventional|feat|fix:"
+  },
+  {
+   "id": "help-wanted",
+   "kind": "paraphrase",
+   "q": "Where can a new contributor help the most?",
+   "files": [
+    "CONTRIBUTING.md"
+   ],
+   "expect": "Mobile UI",
+   "ans": "plugin|Flutter|mobile|voice|documentation|model|emotion"
+  },
+  {
+   "id": "mobile-port",
+   "kind": "paraphrase",
+   "q": "What address does the phone app use to reach the core?",
+   "files": [
+    "apps/mobile/README.md"
+   ],
+   "expect": "localhost:8000",
+   "ans": "8000"
+  },
+  {
+   "id": "ios-mic",
+   "kind": "exact",
+   "q": "Which iOS permission is needed for voice input?",
+   "files": [
+    "apps/mobile/README.md"
+   ],
+   "expect": "NSMicrophoneUsageDescription",
+   "ans": "NSMicrophoneUsageDescription"
+  },
+  {
+   "id": "segfault",
+   "kind": "paraphrase",
+   "q": "What made the whole local-model process die with exit code 139?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "139",
+   "ans": "maxLength|schema|grammar|recursion"
+  },
+  {
+   "id": "recall-gain",
+   "kind": "paraphrase",
+   "q": "How much better did finding the right memory get after the memory rewrite?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "0\\.95",
+   "ans": "0\\.95|95"
+  },
+  {
+   "id": "cancel-scope",
+   "kind": "exact",
+   "q": "Why did the MCP shutdown crash with a cancel scope error?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "different task",
+   "ans": "task"
+  },
+  {
+   "id": "mcp-version",
+   "kind": "exact",
+   "q": "Which version of the official MCP SDK is used?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "2\\.4\\.0",
+   "ans": "2\\.4"
+  },
+  {
+   "id": "tool-risk",
+   "kind": "paraphrase",
+   "q": "Who decides how dangerous a tool is, the model or the program?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "code-declared",
+   "ans": "code|program|not the model"
+  },
+  {
+   "id": "old-planner",
+   "kind": "paraphrase",
+   "q": "What was wrong with the old keyword-based planner when asked to unlock the door?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "lock_door",
+   "ans": "lock|keyword|armed"
+  },
+  {
+   "id": "no-tsconfig",
+   "kind": "paraphrase",
+   "q": "Why had the TypeScript code never been checked for type errors?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "tsconfig\\.json",
+   "ans": "tsconfig|Vite|strip"
+  },
+  {
+   "id": "mutant-count",
+   "kind": "exact",
+   "q": "How many mutants did the UI mutation run kill in the end?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "14/14",
+   "ans": "14"
+  },
+  {
+   "id": "mem-after-run",
+   "kind": "paraphrase",
+   "q": "When does a finished action get written into memory?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "after a run settles",
+   "ans": "settle|after|finish"
+  },
+  {
+   "id": "mcp-cap",
+   "kind": "exact",
+   "q": "What is the cap on how much text an MCP tool result may return?",
+   "files": [
+    "BUILD_LOG.md"
+   ],
+   "expect": "6,000 chars",
+   "ans": "6,?000"
+  },
+  {
+   "id": "p3-plan",
+   "kind": "paraphrase",
+   "q": "What is planned for the second-brain phase after the clients?",
+   "files": [
+    "docs/PLAN.md"
+   ],
+   "expect": "Knowledge ingest",
+   "ans": "[Kk]nowledge|ingest|proactive|reminder"
+  },
+  {
+   "id": "packaging",
+   "kind": "exact",
+   "q": "How will the Python sidecar be packaged for release?",
+   "files": [
+    "docs/PLAN.md"
+   ],
+   "expect": "PyInstaller",
+   "ans": "PyInstaller"
+  },
+  {
+   "id": "alt-llm",
+   "kind": "paraphrase",
+   "q": "Is there a bigger Apache-licensed language model option?",
+   "files": [
+    "ARCHITECTURE.md",
+    "MARKET_POSITION.md",
+    "RESEARCH_SYNTHESIS.md"
+   ],
+   "expect": "Qwen3\\.5-4B",
+   "ans": "Qwen"
+  },
+  {
+   "id": "none-capital",
+   "kind": "none",
+   "q": "What is the capital of France?"
+  },
+  {
+   "id": "none-phone",
+   "kind": "none",
+   "q": "What is my mother's phone number?"
+  },
+  {
+   "id": "none-k8s",
+   "kind": "none",
+   "q": "How do I configure a Kubernetes ingress controller with TLS?"
+  },
+  {
+   "id": "none-recipe",
+   "kind": "none",
+   "q": "Give me a recipe for sourdough bread."
+  },
+  {
+   "id": "none-wifi",
+   "kind": "none",
+   "q": "What is the wifi password at home?"
+  },
+  {
+   "id": "none-win",
+   "kind": "none",
+   "q": "Which Windows version does the desktop app require?",
+   "near": true
+  },
+  {
+   "id": "none-price",
+   "kind": "none",
+   "q": "How much does a Dumbo subscription cost per month?",
+   "near": true
+  },
+  {
+   "id": "none-football",
+   "kind": "none",
+   "q": "Who won the football world cup in 2018?"
+  },
+  {
+   "id": "chat-hello",
+   "kind": "chitchat",
+   "q": "Hello! How are you today?"
+  },
+  {
+   "id": "chat-thanks",
+   "kind": "chitchat",
+   "q": "Thanks, that was really helpful."
+  },
+  {
+   "id": "chat-joke",
+   "kind": "chitchat",
+   "q": "Tell me a joke."
+  },
+  {
+   "id": "chat-name",
+   "kind": "chitchat",
+   "q": "What should I call you?"
+  },
+  {
+   "id": "near-ceo",
+   "kind": "none",
+   "near": true,
+   "q": "Who is the CEO of the company that makes Dumbo?"
+  },
+  {
+   "id": "near-reset",
+   "kind": "none",
+   "near": true,
+   "q": "How do I reset my Dumbo account password?"
+  },
+  {
+   "id": "near-pi",
+   "kind": "none",
+   "near": true,
+   "q": "Can Dumbo run on a Raspberry Pi?"
+  },
+  {
+   "id": "near-distro",
+   "kind": "none",
+   "near": true,
+   "q": "Which Linux distribution is officially supported by Dumbo?"
+  },
+  {
+   "id": "near-gdpr",
+   "kind": "none",
+   "near": true,
+   "q": "Does Dumbo comply with GDPR?"
+  },
+  {
+   "id": "near-refund",
+   "kind": "none",
+   "near": true,
+   "q": "What is Dumbo's refund policy?"
+  }
+ ]
+}

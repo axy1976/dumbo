@@ -1,17 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { tauriPlugin } from '@tauri-apps/cli/vite';
 import { resolve } from 'path';
 
 export default defineConfig({
-  plugins: [react(), tauriPlugin()],
+  plugins: [react()],
   resolve: {
     alias: {
       '@': resolve(__dirname, './src'),
     },
   },
   build: {
-    outDir: '../src-tauri/gen/dist',
+    outDir: 'dist',
     emptyOutDir: true,
   },
   server: {

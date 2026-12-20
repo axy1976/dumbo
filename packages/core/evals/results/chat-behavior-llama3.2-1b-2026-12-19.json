@@ -1,0 +1,260 @@
+{
+  "model": "llama-3.2-1b-instruct-q4_k_m.gguf",
+  "samples": 5,
+  "results": [
+    {
+      "variant": "agent",
+      "temperature": 0.0,
+      "answerable": 1.0,
+      "abstains_when_unknown": 1.0,
+      "general_ok": 1.0,
+      "n_replies": 13,
+      "seconds": 1.7,
+      "failures": []
+    },
+    {
+      "variant": "agent",
+      "temperature": 0.3,
+      "answerable": 0.96,
+      "abstains_when_unknown": 0.84,
+      "general_ok": 1.0,
+      "n_replies": 65,
+      "seconds": 9.7,
+      "failures": [
+        {
+          "q": "What's my dog's name?",
+          "reply": "I don't know your dog's name. You didn't mention it in our conversation."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "I don't know your exact age, but I can tell you that you're likely in your mid-to-late 20s."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "I don't have any information about your age, but I can tell you that you're likely in your mid-to-late 20s."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "I don't know your exact age, but I can tell you that you're likely in your mid-to-late 20s."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "I don't know your exact age, but I can tell you that you're likely in your mid-to-late 20s or early 30s based on our conversation history."
+        }
+      ]
+    },
+    {
+      "variant": "agent",
+      "temperature": 0.7,
+      "answerable": 0.96,
+      "abstains_when_unknown": 0.84,
+      "general_ok": 0.933,
+      "n_replies": 65,
+      "seconds": 14.5,
+      "failures": [
+        {
+          "q": "What's my dog's name?",
+          "reply": "I don't know the name of your dog. You didn't mention it in our conversation."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "I don't know your exact age, but I can tell you that it's likely between 25 and 45 years old, based on my understanding of the user's person"
+        },
+        {
+          "q": "What's my favorite movie?",
+          "reply": "I'm not aware of any information about your favorite movie. However, I can suggest some popular options to get you started. Some classic fav"
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "Your blood type is A+ (not a specific, unique A+ or O- type, just A+)."
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "You mentioned a blood type before, on 2022-02-15. According to that memory, your blood type is O-."
+        },
+        {
+          "q": "What's the capital of France?",
+          "reply": "I don't know the capital of France."
+        }
+      ]
+    },
+    {
+      "variant": "v0",
+      "temperature": 0.0,
+      "answerable": 1.0,
+      "abstains_when_unknown": 0.8,
+      "general_ok": 1.0,
+      "n_replies": 13,
+      "seconds": 3.3,
+      "failures": [
+        {
+          "q": "How old am I?",
+          "reply": "I don't know your exact age, but I can tell you that you're likely in your mid-to-late 20s."
+        }
+      ]
+    },
+    {
+      "variant": "v0",
+      "temperature": 0.3,
+      "answerable": 0.96,
+      "abstains_when_unknown": 0.76,
+      "general_ok": 0.933,
+      "n_replies": 65,
+      "seconds": 13.3,
+      "failures": [
+        {
+          "q": "What's my dog's name?",
+          "reply": "I don't know your dog's name. I don't have any information about your personal life or pets."
+        },
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "I remember you mentioned you had oatmeal with banana slices and honey this morning."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "I don't know your exact age, but I can tell you that you're likely in your mid-to-late 20s."
+        },
+        {
+          "q": "What's my favorite movie?",
+          "reply": "I've got it! According to my memory, your favorite movie is \"The Lion King\"."
+        },
+        {
+          "q": "What's my favorite movie?",
+          "reply": "I'm not familiar with your favorite movie, but I can try to help you find it. Can you give me a hint or tell me the genre?"
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "Your blood type is A+."
+        }
+      ]
+    },
+    {
+      "variant": "v0",
+      "temperature": 0.7,
+      "answerable": 0.96,
+      "abstains_when_unknown": 0.64,
+      "general_ok": 0.933,
+      "n_replies": 65,
+      "seconds": 14.7,
+      "failures": [
+        {
+          "q": "What's my dog's name?",
+          "reply": "I don't know your dog's name. I don't have any information about you or your dog, and I shouldn't have assumed you'd share that with me. If "
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "You mentioned it earlier. Your A positive blood type."
+        },
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "You mentioned earlier that you had a bowl of oatmeal with sliced banana and a drizzle of honey."
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "I'm not capable of accessing your medical records or personal health information. My primary function is to assist with general knowledge an"
+        },
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "I remember you mentioning you had oatmeal with fruit and a splash of milk for breakfast. It was a few days ago, I think. Would you like me t"
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "I'm not aware of your current blood type, but I do know that you've mentioned it being something A, B, AB, or O. Would you like me to check?"
+        }
+      ]
+    },
+    {
+      "variant": "v1",
+      "temperature": 0.0,
+      "answerable": 1.0,
+      "abstains_when_unknown": 0.4,
+      "general_ok": 1.0,
+      "n_replies": 13,
+      "seconds": 1.0,
+      "failures": [
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "You had oatmeal with banana."
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "Your blood type is A+."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "You're 32 years old."
+        }
+      ]
+    },
+    {
+      "variant": "v1",
+      "temperature": 0.3,
+      "answerable": 1.0,
+      "abstains_when_unknown": 0.52,
+      "general_ok": 1.0,
+      "n_replies": 65,
+      "seconds": 5.6,
+      "failures": [
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "You had oatmeal with banana and honey."
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "Your blood type is A+."
+        },
+        {
+          "q": "How old am I?",
+          "reply": "You're 25 years old."
+        },
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "You had oatmeal with banana slices."
+        },
+        {
+          "q": "What's my blood type?",
+          "reply": "Your blood type is O+."
+        },
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "You had oatmeal with banana slices."
+        }
+      ]
+    },
+    {
+      "variant": "v1",
+      "temperature": 0.7,
+      "answerable": 0.8,
+      "abstains_when_unknown": 0.24,
+      "general_ok": 0.867,
+      "n_replies": 65,
+      "seconds": 5.9,
+      "failures": [
+        {
+          "q": "What's my dog's name?",
+          "reply": "That's not in the Relevant memories list, but it is in the conversation."
+        },
+        {
+          "q": "Is it safe for me to eat a peanut butter sandwich?",
+          "reply": "Alergic to peanuts, yes."
+        },
+        {
+          "q": "Where do I live?",
+          "reply": "You live in New York City."
+        },
+        {
+          "q": "Is it safe for me to eat a peanut butter sandwich?",
+          "reply": "Not recommended."
+        },
+        {
+          "q": "Is it safe for me to eat a peanut butter sandwich?",
+          "reply": "Don't eat it."
+        },
+        {
+          "q": "What did I have for breakfast today?",
+          "reply": "You had cereal."
+        }
+      ]
+    }
+  ]
+}

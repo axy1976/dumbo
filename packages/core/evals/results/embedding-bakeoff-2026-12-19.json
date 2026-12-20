@@ -1,0 +1,116 @@
+[
+  {
+    "model": "all-MiniLM-L6-v2",
+    "floor": 0.25,
+    "plateau": [
+      0.225,
+      0.275
+    ],
+    "objective": 0.876,
+    "recall@1": 0.81,
+    "recall@5": 0.952,
+    "mrr": 0.873,
+    "paraphrase@5": 0.944,
+    "abstain": 0.8,
+    "update_retrieved@5": 1.0,
+    "update_newest_first": 0.5,
+    "search_ms_p50": 2.8,
+    "load_s": 2.4,
+    "dim": 384
+  },
+  {
+    "model": "multi-qa-MiniLM-L6-cos-v1",
+    "floor": 0.4,
+    "plateau": [
+      0.4,
+      0.4
+    ],
+    "objective": 0.857,
+    "recall@1": 0.667,
+    "recall@5": 0.714,
+    "mrr": 0.69,
+    "paraphrase@5": 0.722,
+    "abstain": 1.0,
+    "update_retrieved@5": 0.5,
+    "update_newest_first": 0.5,
+    "search_ms_p50": 2.8,
+    "load_s": 96.1,
+    "dim": 384
+  },
+  {
+    "model": "BAAI/bge-small-en-v1.5",
+    "floor": 0.575,
+    "plateau": [
+      0.575,
+      0.575
+    ],
+    "objective": 0.857,
+    "recall@1": 0.714,
+    "recall@5": 0.714,
+    "mrr": 0.714,
+    "paraphrase@5": 0.722,
+    "abstain": 1.0,
+    "update_retrieved@5": 1.0,
+    "update_newest_first": 0.5,
+    "search_ms_p50": 4.3,
+    "load_s": 102.6,
+    "dim": 384
+  },
+  {
+    "model": "intfloat/e5-small-v2",
+    "floor": 0.825,
+    "plateau": [
+      0.825,
+      0.825
+    ],
+    "objective": 0.666,
+    "recall@1": 0.333,
+    "recall@5": 0.333,
+    "mrr": 0.333,
+    "paraphrase@5": 0.333,
+    "abstain": 1.0,
+    "update_retrieved@5": 0.0,
+    "update_newest_first": 0.0,
+    "search_ms_p50": 4.3,
+    "load_s": 109.9,
+    "dim": 384
+  },
+  {
+    "model": "thenlper/gte-small",
+    "floor": 0.85,
+    "plateau": [
+      0.85,
+      0.85
+    ],
+    "objective": 0.785,
+    "recall@1": 0.571,
+    "recall@5": 0.571,
+    "mrr": 0.571,
+    "paraphrase@5": 0.556,
+    "abstain": 1.0,
+    "update_retrieved@5": 0.5,
+    "update_newest_first": 0.0,
+    "search_ms_p50": 5.0,
+    "load_s": 88.9,
+    "dim": 384
+  },
+  {
+    "model": "Snowflake/snowflake-arctic-embed-s",
+    "floor": 0.625,
+    "plateau": [
+      0.625,
+      0.625
+    ],
+    "objective": 0.762,
+    "recall@1": 0.524,
+    "recall@5": 0.524,
+    "mrr": 0.524,
+    "paraphrase@5": 0.5,
+    "abstain": 1.0,
+    "update_retrieved@5": 0.5,
+    "update_newest_first": 0.5,
+    "search_ms_p50": 4.4,
+    "load_s": 166.3,
+    "dim": 384
+  }
+]

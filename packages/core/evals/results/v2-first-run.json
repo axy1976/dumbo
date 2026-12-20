@@ -1,0 +1,19 @@
+{
+  "n_answerable": 21,
+  "recall@1": 0.714,
+  "recall@3": 0.81,
+  "recall@5": 0.81,
+  "mrr": 0.762,
+  "by_kind_recall@5": {
+    "paraphrase": 0.778,
+    "inference": 1.0,
+    "keyword": 1.0
+  },
+  "stress_recall@5_with_chat_turns_searchable": 0.81,
+  "update_accuracy": 0.0,
+  "abstain_accuracy": 0.8,
+  "search_ms_p50": 4.5,
+  "search_ms_max": 5.1,
+  "build_seconds": 3.85,
+  "n_memories": 81
+}
