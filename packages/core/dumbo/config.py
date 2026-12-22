@@ -12,6 +12,7 @@ fact, without touching the user's real ``~/.dumbo``.
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,19 @@ def _env(name: str, default: str | None = None) -> str | None:
     """Environment lookup that treats an empty string as unset."""
     value = os.getenv(name)
     return value if value not in (None, "") else default
+
+
+def bundled_resource(*parts: str) -> Path | None:
+    """A file or folder shipped *inside* the packaged app, or ``None`` when running from source.
+
+    A frozen (PyInstaller) app unpacks next to its executable; ``sys._MEIPASS`` is where.
+    ``DUMBO_RESOURCE_DIR`` stands in for it (tests, and trying a bundle's layout without freezing).
+    """
+    root = _env("DUMBO_RESOURCE_DIR") or getattr(sys, "_MEIPASS", None)
+    if not root:
+        return None
+    path = Path(root, *parts)
+    return path if path.exists() else None
 
 
 def get_data_dir() -> Path:

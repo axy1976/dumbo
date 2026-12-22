@@ -46,31 +46,67 @@ fn find_free_port() -> Result<u16, String> {
     Ok(port)
 }
 
-/// Start the Python dumbo-core sidecar as a persistent HTTP server.
+/// How to start the sidecar: a program, its leading arguments, and where to run it (if anywhere).
+#[derive(Debug, PartialEq)]
+struct Launch {
+    program: std::path::PathBuf,
+    args: Vec<String>,
+    dir: Option<std::path::PathBuf>,
+}
+
+/// The frozen sidecar a packaged app ships: `<App>.app/Contents/Resources/sidecar/dumbo-sidecar`
+/// (the executable sits next to its `_internal/` folder, so it has to stay inside this directory).
+/// `exe` is the app's own executable, `<App>.app/Contents/MacOS/<name>`.
+fn bundled_sidecar(exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    let candidate = exe.parent()?.parent()?.join("Resources/sidecar/dumbo-sidecar");
+    candidate.is_file().then_some(candidate)
+}
+
+/// Decide how to start the sidecar. In order:
+///   1. `$DUMBO_PYTHON` — a developer's explicit choice: `<python> -m dumbo.sidecar`.
+///   2. The sidecar shipped inside this app — the only one that exists on someone else's machine.
+///   3. `<module_dir>/.venv/bin/python` — running from a source checkout.
+///   4. `python3` on the PATH.
+/// `module_dir` is a path baked in when this was *compiled*: it means nothing inside an installed app,
+/// which is why (2) never uses it as a working directory.
+fn plan_launch(
+    dumbo_python: Option<String>,
+    exe: Option<&std::path::Path>,
+    module_dir: &str,
+) -> Launch {
+    let module = |python: std::path::PathBuf| Launch {
+        program: python,
+        args: vec!["-m".into(), "dumbo.sidecar".into()],
+        dir: Some(std::path::PathBuf::from(module_dir)),
+    };
+    if let Some(python) = dumbo_python {
+        return module(python.into());
+    }
+    if let Some(bundled) = exe.and_then(bundled_sidecar) {
+        return Launch { program: bundled, args: vec![], dir: None };
+    }
+    let venv = std::path::Path::new(module_dir).join(".venv/bin/python");
+    module(if venv.exists() { venv } else { "python3".into() })
+}
+
+/// Start the dumbo-core sidecar as a persistent HTTP server.
 fn start_sidecar() -> Result<Sidecar, String> {
     let port = find_free_port()?;
     let token = generate_token()?;
 
-    // Find the Python executable (venv or system).
-    // Path to dumbo-core directory.
+    // Path to the dumbo-core source checkout (development only — see `plan_launch`).
     let module_dir = std::env::var("DUMBO_MODULE_DIR")
         .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../packages/core").to_string());
+    let exe = std::env::current_exe().ok();
+    let launch = plan_launch(std::env::var("DUMBO_PYTHON").ok(), exe.as_deref(), &module_dir);
 
-    // Python: $DUMBO_PYTHON, else <module_dir>/.venv/bin/python, else system python3.
-    let python = std::env::var("DUMBO_PYTHON").unwrap_or_else(|_| {
-        let venv = std::path::Path::new(&module_dir).join(".venv/bin/python");
-        if venv.exists() {
-            venv.to_string_lossy().into_owned()
-        } else {
-            "python3".to_string()
-        }
-    });
-
-    // Start the Python sidecar HTTP server.
-    let mut child = Command::new(&python)
-        .current_dir(&module_dir)
-        .arg("-m")
-        .arg("dumbo.sidecar")
+    // Start the sidecar HTTP server.
+    let mut cmd = Command::new(&launch.program);
+    if let Some(dir) = &launch.dir {
+        cmd.current_dir(dir);
+    }
+    let mut child = cmd
+        .args(&launch.args)
         .arg("--port")
         .arg(port.to_string())
         .arg("--parent-pid")
@@ -79,7 +115,7 @@ fn start_sidecar() -> Result<Sidecar, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("failed to spawn sidecar {}: {}", python, e))?;
+        .map_err(|e| format!("failed to spawn sidecar {}: {}", launch.program.display(), e))?;
 
     // Read stdout/stderr in background threads to prevent pipe deadlock.
     let stdout = child.stdout.take().ok_or("no stdout")?;
@@ -476,4 +512,110 @@ pub fn shutdown_sidecar() {
 pub fn dumbo_shutdown() -> Result<(), String> {
     shutdown_sidecar();
     Ok(())
+}
+
+#[cfg(test)]
+mod launch_tests {
+    use super::*;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// A throwaway directory that removes itself when the test ends (pass or fail).
+    struct Scratch(PathBuf);
+    impl std::ops::Deref for Scratch {
+        type Target = Path;
+        fn deref(&self) -> &Path {
+            &self.0
+        }
+    }
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn scratch(tag: &str) -> Scratch {
+        let d = std::env::temp_dir().join(format!("dumbo-launch-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        Scratch(d)
+    }
+
+    /// An installed app: `Dumbo.app/Contents/MacOS/dumbo` (+ the sidecar if asked). Returns the executable.
+    fn installed_app(root: &Path, with_sidecar: bool) -> PathBuf {
+        let macos = root.join("Dumbo.app/Contents/MacOS");
+        fs::create_dir_all(&macos).unwrap();
+        let exe = macos.join("dumbo");
+        fs::write(&exe, b"").unwrap();
+        if with_sidecar {
+            let dir = root.join("Dumbo.app/Contents/Resources/sidecar");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("dumbo-sidecar"), b"").unwrap();
+        }
+        exe
+    }
+
+    #[test]
+    fn the_sidecar_shipped_inside_the_app_is_found() {
+        let root = scratch("found");
+        let exe = installed_app(&root, true);
+        assert_eq!(
+            bundled_sidecar(&exe),
+            Some(root.join("Dumbo.app/Contents/Resources/sidecar/dumbo-sidecar"))
+        );
+    }
+
+    #[test]
+    fn an_app_without_a_sidecar_has_none() {
+        let root = scratch("none");
+        assert_eq!(bundled_sidecar(&installed_app(&root, false)), None);
+    }
+
+    #[test]
+    fn a_folder_with_the_right_name_is_not_the_sidecar() {
+        let root = scratch("dir");
+        let exe = installed_app(&root, false);
+        fs::create_dir_all(root.join("Dumbo.app/Contents/Resources/sidecar/dumbo-sidecar")).unwrap();
+        assert_eq!(bundled_sidecar(&exe), None);
+    }
+
+    #[test]
+    fn a_shipped_app_runs_its_own_sidecar_and_does_not_use_the_build_machines_folder() {
+        let root = scratch("ship");
+        let exe = installed_app(&root, true);
+        let plan = plan_launch(None, Some(&exe), "/Users/someone/else/packages/core");
+        assert_eq!(plan.program, root.join("Dumbo.app/Contents/Resources/sidecar/dumbo-sidecar"));
+        assert!(plan.args.is_empty());
+        assert_eq!(plan.dir, None); // a working directory that doesn't exist would make the spawn fail
+    }
+
+    #[test]
+    fn a_developers_dumbo_python_beats_the_shipped_sidecar() {
+        let root = scratch("dev");
+        let exe = installed_app(&root, true);
+        let plan = plan_launch(Some("/opt/py/bin/python".into()), Some(&exe), "/src/core");
+        assert_eq!(plan.program, PathBuf::from("/opt/py/bin/python"));
+        assert_eq!(plan.args, vec!["-m", "dumbo.sidecar"]);
+        assert_eq!(plan.dir, Some(PathBuf::from("/src/core")));
+    }
+
+    #[test]
+    fn a_source_checkout_uses_its_virtualenv() {
+        let root = scratch("venv");
+        let py = root.join(".venv/bin/python");
+        fs::create_dir_all(py.parent().unwrap()).unwrap();
+        fs::write(&py, b"").unwrap();
+        let exe = installed_app(&root, false);
+        let plan = plan_launch(None, Some(&exe), root.to_str().unwrap());
+        assert_eq!(plan.program, py);
+        assert_eq!(plan.args, vec!["-m", "dumbo.sidecar"]);
+        assert_eq!(plan.dir, Some(root.to_path_buf()));
+    }
+
+    #[test]
+    fn with_nothing_else_it_falls_back_to_the_python_on_the_path() {
+        let plan = plan_launch(None, None, "/no/such/checkout");
+        assert_eq!(plan.program, PathBuf::from("python3"));
+        assert_eq!(plan.args, vec!["-m", "dumbo.sidecar"]);
+    }
 }

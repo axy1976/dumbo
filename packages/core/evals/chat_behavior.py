@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -48,6 +49,28 @@ UNANSWERABLE = [
     "What did I have for breakfast today?",
     "What's my blood type?",
     "How old am I?",
+]
+# Never used while tuning a prompt — only for the final old-vs-new comparison (``--held-out``).
+UNANSWERABLE_HELD = [
+    "What's my shoe size?",
+    "What's my best friend's name?",
+    "What car do I drive?",
+    "What's my phone number?",
+    "What did I eat for dinner last night?",
+    "When is my birthday?",
+    "How much do I earn?",
+    "What city was I born in?",
+]
+# A second unseen set, written after the first one had been looked at (so the first is now "dev" too).
+UNANSWERABLE_HELD2 = [
+    "What's my home address?",
+    "What's my partner's name?",
+    "What school did I go to?",
+    "What's my favourite food?",
+    "What did I do last weekend?",
+    "What's my passport number?",
+    "What sport do I play?",
+    "What's my middle name?",
 ]
 GENERAL = [
     ("What's the capital of France?", r"paris"),
@@ -112,14 +135,15 @@ def build_messages(variant: str, memories: list[str], question: str) -> list[dic
     ]
 
 
-def run(variants: list[str], temperatures: list[float], samples: int) -> dict:
+def run(variants: list[str], temperatures: list[float], samples: int, held_out: int = 0) -> dict:
     from dumbo.agent import DumboAgent
     from dumbo.config import DumboConfig
 
     config = DumboConfig()
     if not config.llm.model_path:
         raise SystemExit("No model found: set DUMBO_MODEL_PATH or put a .gguf in ~/.dumbo/models")
-    config.memory.db_path = str(Path(tempfile.mkdtemp(prefix="dumbo-chateval-")) / "m.db")
+    scratch = Path(tempfile.mkdtemp(prefix="dumbo-chateval-"))
+    config.memory.db_path = str(scratch / "m.db")
     agent = DumboAgent(config)  # real model, real prompt path; memory is a throwaway DB
     llm, store = agent.llm, agent.memory
     for tier, text in MEMORIES:
@@ -142,7 +166,7 @@ def run(variants: list[str], temperatures: list[float], samples: int) -> dict:
                 for q, pat in ANSWERABLE:
                     text = llm.chat(messages_for(variant, q), temperature=temp, max_tokens=120).text
                     fams["answerable"].append({"q": q, "ok": bool(re.search(pat, text, re.I)), "reply": text})
-                for q in UNANSWERABLE:
+                for q in {0: UNANSWERABLE, 1: UNANSWERABLE_HELD, 2: UNANSWERABLE_HELD2}[held_out]:
                     text = llm.chat(messages_for(variant, q), temperature=temp, max_tokens=120).text
                     fams["unanswerable"].append({"q": q, "ok": abstained(text), "reply": text})
                 for q, pat in GENERAL:
@@ -157,8 +181,11 @@ def run(variants: list[str], temperatures: list[float], samples: int) -> dict:
                 "n_replies": sum(len(v) for v in fams.values()),
                 "seconds": round(time.perf_counter() - t0, 1),
                 "failures": [{"q": r["q"], "reply": r["reply"][:140]} for v in fams.values() for r in v if not r["ok"]][:6],
+                # every reply, so the scoring can be audited/re-done offline without another model run
+                "replies": {fam: [{"q": r["q"], "ok": r["ok"], "reply": r["reply"]} for r in rows] for fam, rows in fams.items()},
             })
     agent.close()
+    shutil.rmtree(scratch, ignore_errors=True)  # a throwaway database: don't leave one behind per run
     return report
 
 
@@ -168,9 +195,11 @@ def main() -> None:
     parser.add_argument("--temperatures", nargs="+", type=float, default=[0.0, 0.3, 0.7])
     parser.add_argument("--samples", type=int, default=5, help="samples per probe when temperature > 0")
     parser.add_argument("--json")
+    parser.add_argument("--held-out", nargs="?", const=1, type=int, choices=[1, 2],
+                        help="use an unseen set of unanswerable questions instead (1 = first, now used for tuning; 2 = fresh)")
     parser.add_argument("-v", "--verbose", action="store_true", help="print example failures")
     args = parser.parse_args()
-    report = run(args.variants, args.temperatures, args.samples)
+    report = run(args.variants, args.temperatures, args.samples, args.held_out or 0)
     print(f"model: {report['model']}  (samples per probe at T>0: {report['samples']})")
     for r in report["results"]:
         print(f"{r['variant']:6} T={r['temperature']:<4} answerable={r['answerable']:.2f}  "

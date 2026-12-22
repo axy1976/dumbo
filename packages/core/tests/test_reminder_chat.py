@@ -55,7 +55,7 @@ def test_other_messages_still_go_to_the_model(chat):
 def test_the_exchange_is_in_the_history_but_no_memory_is_made_from_it(chat):
     client, llm, agent = chat
     seen = []
-    agent._remember = lambda m: seen.append(m)                    # what the background fact-extractor would be handed
+    agent._capture = lambda m: seen.append(m) or []               # what the memory-keeper would be handed
     client.post("/api/chat", json={"message": "Remind me to call Mum tomorrow at 9am"})
     agent.wait_idle(timeout=5)
     assert seen == []

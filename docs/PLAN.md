@@ -61,6 +61,7 @@ Everything else (MCP client, device control, HA bridge) is scaffolding that hasn
 - [x] **P1.2b** LLM fact extraction w/ grounding + pattern fallback, memory list/edit/forget/pin API (Entry 22). *Still open:* judged supersede and consolidation of old episodes into summaries.
 - [x] **P1.3 Sessions + streaming** (Entry 22). Persisted conversation history, rolling summary, `/api/chat/stream` (SSE).
 - [x] **P1.4 Re-run eval** (Entry 21: recall@5 0.00 → 0.95). Record the **after** number.
+- [x] **P1.5 Remember what you were just told** (Entry 29) — the *write* path, which no earlier eval exercised. What the person says is kept by code, synchronously, in their own words (the model only adds or re-scores); "remember that …" gets a truthful code-written acknowledgement; notes sit beside the question, not in the system prompt. New `evals/just_told.py` (dev / held-out): told-then-asked in a **new chat 37 % → 87 %** on unseen items (66 % → 85 % overall). *Costs:* on unseen unanswerable personal questions the 1B model now over-answers ~10 points more often (honest "I don't know" 0.93/0.99 → 0.83/0.90). *Still open:* **judged supersede** (corrections in the same chat: 4 of 18); a bigger model would close most of the over-answering gap (owner's call).
 
 ### P2 — Safe action
 - [x] **P2.1 Policy Engine + Approval Broker** (Entry 23) (server-side, fail-closed, bound/expiring/one-shot approvals, safe expression evaluator, audit log with hash chain).
@@ -80,7 +81,7 @@ Everything else (MCP client, device control, HA bridge) is scaffolding that hasn
 - [x] **Mobile: pairing + per-device tokens, streaming** (Entry 28): opt-in TLS listener for phones, per-device revocable tokens, certificate-pinned pairing, a narrow allow-listed API, a rewritten Flutter app, an iOS-simulator build and live run. *Still open:* a real phone on a real network, the Keychain on a physical device, Android (toolchain incomplete), push notifications, voice on the phone.
 
 ### P5 — Ship
-- [ ] PyInstaller sidecar, Tauri `externalBin`, signing/notarization scripts (not executed), CI workflow, release notes. *Pushing/publishing is the owner's call.*
+- [x] **Packaged app** (Entry 30): a frozen sidecar folder (860 MB; self-test-gated build; smoke test 17/17 on the real model), embedder inside it, Rust shell prefers the bundled sidecar (fixes a compile-time-path bug that would have broken every other Mac), `embed_sidecar.sh` (Tauri's own resource copy doubled the libraries: 1,282 MB vs 842 MB), signing/notarization script + entitlements (**dry-run only, never signed**), CI workflow (**never run**, makes only a draft), `docs/RELEASE.md`. Found and worked around a CPython 3.12.0 `code.replace()` bug that broke frozen torch/scipy. *Still open:* everything that needs an Apple identity, a first-run model download (the GGUF is not in the app), voice, a second Mac, and a smaller embedder runtime (torch = 459 of 860 MB). *Pushing/publishing is the owner's call.*
 
 ### P6 — Voice quality
 - [ ] Sentence-streamed TTS, latency measurements, STT bake-off, voice cloning backend.
@@ -92,4 +93,6 @@ numbers, what was **not** verified. `pytest`, `tsc`, `cargo check` stay green.
 ## 5. Open decisions for the owner
 - **Model upgrade:** this machine can run far bigger models than the 1B in use. The catalog/downloader will make it one command — which model, and when to download (multi-GB), is your call.
 - **Commits:** ~24 files of Entry 15–18 work plus everything below are uncommitted. Nothing here commits or pushes.
-- **Apple Developer identity** for signing/notarization (P5).
+- **Apple Developer identity** for signing/notarization (P5) — the signing script and CI are written and unproven without it.
+- **Which model ships, and the first-run download** (P5 leftover): the packaged app has no language model and starts in mock mode.
+- **Embedder runtime:** swap torch for ONNX/llama.cpp to roughly halve the app (needs a recall check and a one-time re-embed).

@@ -1300,3 +1300,175 @@ Hybrid exact / paraphrase R@3: 0.78 / 0.88. **Held-out half: R@1 0.85, R@3 0.92.
 **Commit:** not committed (working tree only). `apps/mobile/ios`, `apps/mobile/android` and `apps/mobile/test` are new and untracked; `lib/dumbo_service.dart` shows as deleted.
 
 **Next:** P5 (a packaged sidecar, signing scripts — written, not run — a CI workflow, release notes), then P6 (voice latency), then a refresh of the stale top-level README/ARCHITECTURE.
+
+---
+
+## Entry 29 — "It won't remember the last thing I tell it": the write path, and what a 1B model does with a note
+
+**Date:** Tue Dec 22 2026
+
+**What was asked:** "application main thing is brain but it won't remember the last thing i tell the ai please check and fix."
+
+**How I checked, before touching any code.** Every recall eval so far *pre-seeded* memories and then asked. None exercised the **write path** — the person says something in a live conversation and asks about it moments (or a chat) later — which is exactly where the complaint lives. So the first thing built was `evals/just_told.py`: real local model, throwaway data directory (never `~/.dumbo`), four situations — asked on the very next message (`same_immediate`), after the background work finished (`same_after`), in a **new chat** so only long-term memory can answer (`new_chat`), and after two unrelated exchanges (`same_distance`). 20 items in kinds personal / plain / "remember that" / correction, split 10 dev / 10 held-out; the `ok`/`bad` regexes were written before any output was seen; 3 trials each. The held-out half was not run, or its failures read, until the end.
+
+**Baseline (dev, 120 trials): 70 / 70 / 27 / 87 %.** In a new chat, 18 of 30 trials had stored *nothing at all*; when something was stored the answer was right 8/12, when nothing was stored 0/18.
+
+**Five root causes (each reproduced, not guessed)**
+1. **Plain statements were never considered.** The extractor required I/my/we, so "Remember that the spare key is under the green pot", "The wifi password at the office is maple-77", "Tomorrow's standup moved to 10:15" and "Actually, her name is Mochi now" stored nothing — and Dumbo still answered "I'll keep that in mind". A promise nobody kept.
+2. **Our own grounding check rejected a correct rewrite.** For "I'm allergic to penicillin." the model returned "I have a severe allergy to penicillin."; `allergic` ≠ `allergy` as stems, so it was dropped. A critical item, lost.
+3. **The 1B model hallucinated, and there was no fallback.** For "I parked on level 3 of the blue garage." it returned "I live in Denver." (copying the prompt's own example). The pattern fallback only ran when the model *raised*, not when it returned empty or ungrounded facts.
+4. **A race.** Extraction ran in a background thread *after* the reply. The next message searched memory before it finished — then queued behind it on the model lock.
+5. **The model often didn't use a fact even when it was there** (see below — this turned out to be the biggest one).
+
+**Fix — the person's own words are kept by code; the model only adds**
+- `facts.py` rewritten around that rule. `candidate_statements()` keeps declarative statements in the person's words (first-person, or plain information that has something concrete in it: a digit, a mid-sentence proper noun, a place/state phrase, a thing people write down). It drops questions (with or without "?"), requests to the assistant, passing moods, statements about the assistant, and tasks ("remember **to** call Mum" is the reminders feature's, not a fact). Capped at 4 per message. Works with no model at all.
+- `agent._capture()` stores them **synchronously, before the reply goes out**, so the very next message finds them. The model's pass (`_enrich`) now runs afterwards and can only *add* grounded facts or *re-score* importance — it can't drop or replace what was kept, can't demote an explicit "remember that" below 0.8 or a critical fact below 1.0, and never touches a memory that already existed (a repeated statement returns the existing item, which may be pinned or hand-tuned).
+- **"Remember that …" gets a code-written, truthful acknowledgement:** `Got it — I'll remember: “…”`, written only after it is really stored (one item, or a bulleted list); if storing fails it falls through to the model rather than claim it. No model call and no extra extraction pass for that turn.
+
+**The surprise: storing was not enough.** After the capture fix alone, a new chat went 27 → 57 %, but the **same-chat numbers got worse** (70 → 43 / 47 %). In all 120 trials the fact *was* in the "Relevant memories" block, and the 1B model still answered "I don't know the **current** WiFi password" — the word "current" echoing my own prompt line "each dated; if two disagree, trust the most recent". I audited the metric first (replies were really wrong, not mis-scored), then isolated the cause with a probe that runs the real eval path with only the prompt assembly overridden (dev items, 90 trials per variant; the control reproduced the earlier run exactly, 44/90):
+
+| Variant | Right / 90 | Corrections right (of 24, or of 9 where marked) |
+|---|---|---|
+| base (notes in the system prompt, dated, "trust the most recent") | 49 % | 8/24 (8/8 in a new chat, 0/16 in the same chat) |
+| A: no dating / recency talk | 64 % | 0/9 |
+| B: A + "answer directly from it" | 60 % | 0/9 |
+| C: notes in the message **next to the question** | 79 % | 2/24 |
+| D: C + oldest-first + a written conflict rule | 78 % | **0/24** |
+| E: D with dates | 78 % | 3/24 |
+| F: old system block **and** notes by the question | 63 % | 1/24 |
+| **G: C with dated lines, no conflict rule** | **83 %** | **19/24** |
+
+- **Position is the biggest lever for a 1B model**: the same notes were used 49 % of the time in the system prompt and ~86 % beside the question.
+- **A written-out conflict rule makes it worse.** D/E's replies are the model reasoning aloud — "Since both statements agree on the cat's name being Biscuit…". Dated lines with *no* rule scored 79 % on corrections in that probe. (Same lesson as Entry 22: with small models, "more rules" is not "more obedience".)
+- Shipped = G: notes go in the last user turn as `- (noted 2026-12-22) …` lines under a one-line header; the stored conversation keeps the user's real words, so notes never leak into history.
+
+**Then the guard (`evals/chat_behavior.py`) caught a regression I caused.** Dropping the old memory paragraph left "say you don't know" with nothing to limit it: "What's the capital of France?" → "I don't know, and I'm not sure I should" (general knowledge 0.96 → 0.71). Added "Answer questions about the world normally"; that fixed it but exposed the next thing: with *no* notes attached, the old layout always said "(none yet)", which cued "I don't know", and mine said nothing — so "What's my blood type?" got "Your blood type is A+." 11 times in 24.
+
+**Audit before believing the score:** the guard's abstention regex doesn't know "I'm not aware of any information you've shared", so it counted honest refusals as failures. I made the harness keep every reply, re-ran old and new, and **read the non-abstaining replies**: asserted-but-never-told answers were old ~13/120, the version with a personal-facts sentence 6/120. I also found the guard numbers are deterministic run-to-run (same seeds), so before/after comparisons are exact — but only 5 abstention questions, which I then over-fitted (below).
+
+**Dead ends, all measured and discarded**
+- Abstention-aware headers ("…if none does, say you don't know"): answers-from-memory fell **1.00 → 0.65 / 0.78**, abstention didn't move.
+- An explicit "none relevant" line in the user message: abstention **0.58** (worse; "I'll keep that in mind" to "How old am I?"). The old-style `(none yet)` back in the *system* prompt: no change (0.93 dev / 0.82 unseen).
+- A first-person header ("What I've told you before…"): cut the "the user's mother's name" third-person tone (19 % → 7 % of replies) but made it treat the notes as a diary it could extend ("You had oatmeal with banana and honey for breakfast", 7×).
+- My hypothesis that the word "health" in the prompt suppressed allergy recall: **wrong**; removing it changed nothing (82 vs 84 %, within noise at n=50 ≈ ±5).
+- Final wording = "Anything about the user themselves — their name, age, health, family, belongings, plans — you know only from what they told you…".
+
+**Final numbers (all on the real 1B model, T = 0.3)**
+
+*Recall — the user's complaint (told, then asked):*
+
+| | same_immediate | same_after | new_chat | same_distance | all |
+|---|---|---|---|---|---|
+| dev, before | 70 % | 70 % | **27 %** | 87 % | 63 % |
+| dev, after | 90 % | 90 % | **73 %** | 87 % | 85 % |
+| **held-out (unseen), before** | 70 % | 73 % | **37 %** | 83 % | 66 % |
+| **held-out (unseen), after** | 83 % | 90 % | **87 %** | 80 % | **85 %** |
+
+(30 trials per cell. The held-out half agrees with dev, so the gain is not an artefact of tuning.)
+
+*What it costs — honesty on questions it was never told (`chat_behavior`, 24 samples per probe):*
+
+| | answers from memory | admits it doesn't know (dev, tuned) | …unseen set 1 | …unseen set 2 (written fresh, run once) | general knowledge |
+|---|---|---|---|---|---|
+| old | 0.90 | 0.88 | 0.93 | 0.99 | 0.99 |
+| new | **1.00** | 0.92 | **0.83** | **0.90** | 1.00 |
+
+**The 0.92 on the dev questions was partly me fitting five questions; on two unseen sets the new layout over-answers about 9–10 points more often** — birthday, birthplace, school, "what did I do last weekend", favourite food ("I've noted that you're allergic to peanuts… I'm going to guess your favourite food is likely…"). The mechanism: the same placement that makes the model *use* a note also makes it more willing to answer, and a loosely related note baits a guess. My reading: old abstained more *because* it largely ignored notes — which is also why it forgot. I tried six prompt variants and could not get both from this model. This is the model-size limit again; **the honest fix is a bigger model** (your decision; I downloaded nothing).
+
+**Corrections ("actually, her name is Mochi now") are still weak in the same chat** (dev + held-out, final prompt: 4 of 18 right), good in a new chat (6 of 6). The 19/24 in the probe table did not carry over: it was measured before the final system-prompt wording, on one dev item, and the final prompt got that item right 3/9 times in the same chat — a number I should not have trusted from one small probe. The 1B model anchors on the first thing it was told even when the next turn says otherwise. The real fix is judged supersede at write time (open since Entry 21); a rule that hid the wrong memory would be worse than not updating, so I did not guess.
+
+**Bugs my own tests and the mutation run found in my own new code**
+- "**Also** remember that the code is 1234" wasn't read as an instruction (the cue was anchored at the start), and the stored memory *contained the words "remember that"*.
+- "Remember **to** call Mum" / "Don't forget to call Mum" were stored as facts about the person (a proper noun counted as a concrete anchor).
+- **Questions typed without "?"** ("Does the museum open at 9", "Is 17 prime") were stored as facts — the digit anchor let them through. Question-form openers are now dropped (modals deliberately not: Will and May are names).
+- **"My name is Alex and I'm so tired" stored nothing** — the passing-mood check dropped the whole sentence, name included. A recall bug in exactly the area of the complaint; the check is now per clause. (Found because a mutant of the *clause-level* check survived — it was dead code behind the sentence-level one.)
+- The model's re-scoring could overwrite the importance of a memory the person had pinned or tuned by hand, and could demote an explicit "remember that". Both guarded and tested.
+- An existing trimming test sent "message number 0 filler …" — which my capture now (correctly) stores — and its "oldest was dropped" assertion was passing only because of capitalisation. The filler is now a question.
+
+**Tests and checks**
+- `pytest` **724 passed** (was 637): new `tests/test_just_told.py` (86 cases: what is kept and dropped, explicit instructions, grounding, re-scoring limits, stored-before-return, the next message sees it, new chat sees it, code-written acknowledgement incl. streaming and the failure path, no model call for it, pinned/hand-tuned memory untouched, extras labelled `extracted`). Two existing tests were updated on purpose: the grounding test now expects the person's own words ("I live in Denver these days.") and still drops the invented "billionaire"; the spy test now watches `_capture`.
+- **Mutation:** `facts.py` 25/33 on the first run → all gaps closed → **32/33 killed**; the survivor is *equivalent* (`if n < 5: return False` in `_same_word` is unreachable because `max(4, …)` already forbids it). `agent.py` 14/15 → **15/15**. A mutant that reintroduces the lost-name bug is killed.
+- **Desktop browser e2e 122/122** (the same count as Entry 28) against the new memory code and the real model, in a throwaway data directory. (My first attempt ran **0 checks** — Playwright's own Chromium build wasn't installed; an environment error, not a result. Re-run with `E2E_BROWSER` pointing at an already-cached headless Chromium; nothing downloaded.) Not re-run because untouched and the sidecar's API did not change: `cargo test`, `flutter test`, the desktop build.
+- Harness changes: `chat_behavior.py` now keeps every reply in its JSON (the regex needed auditing), takes `--held-out 1|2` for unseen unanswerable questions, and removes its temp database (it left one per run before).
+
+**Not verified**
+- The 1B model's behaviour on *your* real memory (I never touched `~/.dumbo`). Memories stored before this change are unchanged; the store auto-migrates on next launch (a `.bak-pre-v2` backup is made).
+- Anything but English; statements of more than ~240 characters per clause are not kept (by design); a statement with no digit, proper noun, place phrase or "thing people write down" and no I/my ("the printer is acting up again") is not captured — the model's pass may still add it.
+- Held-out sets are 10 items / 8–8 questions; differences of a few points are noise (≈ ±5 at n=50, ±3 at n=190).
+- Voice turns go through the same `chat` path but were not separately run.
+
+**Commit:** not committed (working tree only).
+
+**Next:** judged supersede for corrections; a bigger model (your call) would also close most of the over-answering gap; then P5 (packaging).
+
+
+## Entry 30 — P5, shipping: an app that runs on a Mac that is not mine, and the bug that wasn't mine (Day 4)
+
+**Date:** Tue Dec 22 2026
+
+**What was asked:** "start it" — the next plan item: PyInstaller sidecar, Tauri bundle, signing/notarization scripts (**not executed**), a CI workflow, release notes. Publishing is the owner's call and there is no Apple identity on this machine.
+
+**The shipping bug that was already in the code.** `start_sidecar()` ran `python -m dumbo.sidecar` — the checkout's `.venv` python if it existed, else the system `python3` — and always set the working directory to `<CARGO_MANIFEST_DIR>/../../../packages/core`. `CARGO_MANIFEST_DIR` is fixed at *compile* time, so on anyone else's Mac that folder does not exist (the spawn fails on the working directory alone), and a system `python3` would not have `dumbo` installed anyway. The Rust shell now decides in one pure, tested function (`plan_launch`): `$DUMBO_PYTHON` (a developer's explicit choice) → the sidecar bundled in the app → the source checkout's `.venv` → `python3`. 7 new Rust tests; `cargo test` 17 passed, 1 ignored (was 10).
+
+**Design.**
+- **A folder, not one file** (PyInstaller onedir). *Reasoned, not measured:* one-file builds unpack themselves on every launch; at ~860 MB that is a slow, disk-heavy start. The folder answers `/api/health` in 2.7–3.4 s.
+- **The embedder travels inside the app** (`models/all-MiniLM-L6-v2`, 87 MB) and is loaded offline from there, under its *own* name — memories are stamped with the embedder that wrote them, and a path-shaped name would re-embed everything. `dumbo.config.bundled_resource()` finds it (`sys._MEIPASS`, or `DUMBO_RESOURCE_DIR` in tests). 7 tests, including "a shipped copy that cannot load is an error, not a silent network download".
+- **The build never downloads** and **never trusts PyInstaller's exit code**: `build_sidecar.sh` ends by running the frozen binary's `--selftest` in an empty-HOME environment (embedder from inside the bundle, Metal llama.cpp, SQLite FTS5, every route imports, phone/PDF/MCP) and fails if any of it fails.
+- **`packaging/smoke_sidecar.py`** (stdlib only) starts the frozen sidecar as a stranger's Mac would see it — empty HOME, no Python variables, cwd outside the repo, throwaway data dir — and checks: health, token enforced (none/wrong/right), the real embedder (not the keyword fallback), "remember that…" stored and acknowledged, a fact told earlier retrieved in a new chat, the real model answering from it, documents indexed and searched, phone access off by default, reminders parse, voice absent and polite about it, SIGTERM, and the parent-watchdog (exits by itself when the app that started it is gone).
+
+**What went wrong, in order.**
+1. **First freeze: built in 87 s, 939 MB, smoke 14/17.** The embedder had silently fallen back to the keyword-only `hash-256`, so retrieval failed, and the cold start was 81.8 s. The log said only "unavailable (NameError)". I made the fallback print the real exception, added `--selftest`, and made the build depend on it — a silent loss of recall in a *packaged* app is the failure I most wanted to make impossible.
+2. **Each rebuild (~90 s) exposed the next failure**, all of the same strange kind — code that runs from source and dies frozen:
+   `scipy/stats/_distn_infrastructure.py:370  NameError: name 'obj' is not defined` (a cleanup loop: `for obj in [...]: exec('del '+obj)` then `del obj`), then `torch/_numpy/_ufuncs.py:247  NameError: name 'name' is not defined` (`for name in _binary: … vars()[name] = …`). Along the way: `kernels/_internals/python_depends.json` missing (added `kernels` to the collected packages), and scipy had to stay (sentence-transformers needs `scipy.sparse`).
+3. **Four wrong theories**, each tested and dropped:
+   - *Bytecode optimisation level* — scipy's module ran fine from source at `optimize` −1/0/1/2, and the frozen interpreter reports `optimize=0`.
+   - *A trace/profile hook* — `sys.gettrace()`/`getprofile()` were `None`.
+   - *PyInstaller can't do `vars()`/`exec`/`dir()` at module level* — a minimal frozen app with exactly those patterns **worked**.
+   - *The PYZ archive* — `noarchive=True` made the torch error disappear, which looked like proof, but only because torch's files were then imported as plain `.py`; scipy still failed. (I also wrote a stub for `sklearn` to avoid importing scipy.stats at all. It worked around one symptom and needed a `__spec__` to stop `importlib.util.find_spec` raising inside torch's own startup. It was the wrong layer.)
+4. **What found it:** I stopped reading code and read the *state* of the failing frame, inside the frozen app, from the exception's traceback: every `_doc_*` name had been deleted (so the loop ran), and `obj` — assigned by that very loop — was **not in the module's globals**. Something had removed it. The same module also uses `obj` as a list-comprehension variable. In Python 3.12 such a variable is a hidden fast local of the module's frame, and `exec()`/`dir()`/`vars()` sync fast locals into the namespace dict. Then the cause was a one-liner:
+   ```
+   code = compile(src, "a.py", "exec")   →  runs fine
+   code.replace(co_filename="b.py")      →  NameError: name 'obj' is not defined   (CPython 3.12.0)
+   ```
+   PyInstaller anonymises build paths in every module with `code.replace(co_filename=…)`. On **3.12.0** that rewrite loses the "hidden" marking of inlined-comprehension variables, so a module that reuses such a name as an ordinary global loses it at its next `vars()`/`dir()`/`exec()`. (My explanation of the mechanism is inferred from behaviour; I did not read CPython's source. 3.14.0 on this machine does not show it; 3.12.1+ I could not test.) Disassembly of the frozen `.pyc` against a fresh compile showed identical bytecode, which is why every code-level comparison had looked clean.
+5. **Fix:** `packaging/pyi_compat.py` recompiles a module from source with the final filename instead of rewriting it, only when a probe says the interpreter is affected. **My first version didn't work**: PyInstaller's `archive/writers.py` imports the function *by name*, so patching the definition left a second reference alive; it now swaps every `PyInstaller*` reference. With it: `noarchive` back to False, the `sklearn` stub deleted, real scikit-learn shipped (+17 MB), no workaround left in the app. Self-test: all good; smoke 17/17.
+
+**The next bloat I measured instead of assuming.** Giving Tauri the folder as `bundle.resources` produced a **1,282 MB** app from an **860 MB** sidecar: PyInstaller links `libtorch.dylib` & co. (12 links) from the top of `_internal/` into `torch/lib/`, and Tauri's copy follows links, writing every one twice — and two copies of libtorch to load under two paths. `packaging/embed_sidecar.sh` copies with `ditto` after `tauri build`, checks file and link counts afterwards (a test feeds it a copier that flattens links and requires it to fail), and the final app is **842 MB** on disk. Launched, the sidecar maps one `libtorch_cpu.dylib`.
+
+**Numbers**
+
+| | |
+|---|---|
+| Frozen sidecar | **860 MB** (BUILD.json 859,947,560 B), voice excluded; build ≈ 2 min |
+| What it is made of | torch **459**, embedder weights 87, transformers 48, llama_cpp 37, scipy 32, sklearn 17, cryptography 10, tokenizers 9, hf_xet 7, numpy 7; the executable itself 79 (presumably the compressed archive of Python modules; I did not take it apart) |
+| First broken build, for comparison | 939 MB before excluding av (45), babel (34), sklearn (17, since put back) |
+| Desktop app with the sidecar | **842 MB** on disk, **351 MB** as a zip (the 449 MB I first measured was the duplicated 1.2 GB app) |
+| Smoke test, frozen, real 1B model | **17/17**; without a model 15/15 (the model checks are skipped, as CI will) |
+| `/api/health` after launch | 2.7 s and 3.4 s (two smoke runs; the broken build: 81.8 s). From launching the app to "sidecar ready": about 7 s |
+| Real app, launched by hand | found `Contents/Resources/sidecar/dumbo-sidecar`, listened on **127.0.0.1 only**, `/api/health` ok, `agent_loaded: true`, the child exited with the app. Data directory was a throwaway; the real `~/.dumbo` was not touched |
+| `sign_and_notarize.sh --dry-run` on that app | 269 Mach-O files, commands in order, nothing executed (the `.dmg` path I passed was never created) |
+| `pytest` | **761 passed** (was 731): +6 `test_pyi_compat`, +24 `test_release_scripts` |
+| `cargo test --offline` | 17 passed, 1 ignored |
+
+**Signing, notarization, CI — written, not run.**
+- `sign_and_notarize.sh`: signs inside-out (every Mach-O in the sidecar, deepest first → the sidecar executable with its entitlements → the app), never `--deep`, hardened runtime + secure timestamp on all of it, then notarize → staple → Gatekeeper check → `.dmg` from the *finished* app, notarized separately. `--dry-run` runs nothing. It masks the app-specific password in its own echo of commands (a test checks the log, and that the tool still receives it). Tested with stand-ins for `codesign`/`xcrun`/`ditto`/… first on `PATH`: order, flags, refusals (no identity, no notary credentials, no team, no password, an app without the sidecar). The entitlements (`allow-unsigned-executable-memory`, `disable-library-validation`; the app: `audio-input` for the microphone) are from documentation, not from a notarized run.
+- `.github/workflows/release.yml`: test → freeze (+ self-test) → smoke → app → embed → sign only if the secrets exist → artifact; for a `v*` tag it creates a **draft** release. Tested structurally (valid YAML, `needs` exist, files it calls exist, the only job allowed to write is the draft job, nothing publishes, signing steps are conditional, no secret appears in a script body).
+- `docs/RELEASE.md` — what is proven and what is not, in a table; how to build, sign, release; the size story; the checklist; a notes template. `packaging/README.md` — a map of the folder.
+
+**Tests of the tests.** Mutation: `pyi_compat` 5/5 (including "patch only one reference", the exact mistake I made); release scripts and configs **29 mutants, all killed after fixes** — the first pass on the signing script left 4 alive (the identity/password requirements were hidden behind each other's failures; the `--wait` of the password branch was never exercised; one mutant was my harness mutating a comment instead of code), the embed script left "no verification" alive until the flattening-copier test existed.
+
+**Not verified**
+- **Anything with Apple:** signing, notarization, stapling, Gatekeeper on a second Mac, the `.dmg`, the entitlements. Expect the first real run to need a fix (see RELEASE.md for the likeliest).
+- **The CI workflow has never run** (actions are tags, not pinned SHAs; the pytest job on a clean runner is untested — some tests may assume this machine).
+- **A Mac that is not this one**: Intel, an older macOS, a clean user account. The smoke test imitates one (empty HOME) but is still this machine's CPU, OS and Metal.
+- **A first run without a language model.** The packaged app then answers in mock mode ("download a model to enable real inference"). Model download/choice is the unbuilt model manager, and which model to ship is your call. The GGUF is **not** in the app.
+- **Voice is excluded** (`DUMBO_BUNDLE_VOICE=1` exists, unverified at that size).
+- The native window, tray and global shortcut of the built app were only observed to *start* (the process ran and the sidecar came up); no one clicked anything in it.
+- The 3.12.0 diagnosis is behavioural (above); the CI interpreter (current 3.12.x) takes the "no workaround needed" path, which I could not test here.
+- `onedir` over `onefile` is reasoning, not measurement.
+
+**The biggest lever left, not pulled:** torch is 459 of the 860 MB and exists to run a 22-million-parameter embedder. The same model through ONNX Runtime or llama.cpp would roughly halve the app — but it is a design change (recall must not drop; memories must re-embed once), so it is a decision, not a cleanup.
+
+**Commit:** not committed (working tree only). New: `.github/`, `docs/RELEASE.md`, `packages/core/packaging/`, three test files; changed: `commands.rs`, `config.py`, `memory.py`, `pyproject.toml` (a `build` extra).
+
+**Next:** your decisions — the Apple identity (to make the unproven half real), the model to ship / a first-run model chooser, whether to swap the embedder runtime to cut the app in half — then P6 (voice quality).

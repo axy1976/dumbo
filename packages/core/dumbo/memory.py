@@ -49,6 +49,8 @@ from typing import Any, Iterable, Protocol
 
 import numpy as np
 
+from dumbo.config import bundled_resource
+
 SCHEMA_VERSION = 2
 
 TIERS = ("working", "episodic", "semantic", "procedural", "knowledge")
@@ -155,12 +157,19 @@ class _SentenceEmbedder:
     def __init__(self, model_name: str) -> None:
         from sentence_transformers import SentenceTransformer
 
-        try:
-            # Local cache only: no network calls once the model has been downloaded.
-            self._model = SentenceTransformer(model_name, local_files_only=True)
-        except Exception:
-            # Not cached yet (first run only): download once, then it's local forever.
-            self._model = SentenceTransformer(model_name)
+        shipped = bundled_resource("models", model_name)
+        if shipped is not None:
+            # The packaged app carries its own copy: it must work on a machine that has never seen the
+            # Hugging Face cache, and without the network. (``name`` below stays the model's name, not
+            # this path — memories remember which embedder made them, and a path would re-embed them all.)
+            self._model = SentenceTransformer(str(shipped), local_files_only=True)
+        else:
+            try:
+                # Local cache only: no network calls once the model has been downloaded.
+                self._model = SentenceTransformer(model_name, local_files_only=True)
+            except Exception:
+                # Not cached yet (first run only): download once, then it's local forever.
+                self._model = SentenceTransformer(model_name)
         self.name = model_name
         prefixes = EMBEDDER_PREFIXES.get(model_name, {})
         self._query_prefix = prefixes.get("query", "")
@@ -202,7 +211,7 @@ def get_embedder(model_name: str) -> Embedder:
                 emb = _SentenceEmbedder(model_name)
             except Exception as exc:  # not installed / no cache and offline / bad name
                 print(f"[dumbo.memory] embedding model {model_name!r} unavailable "
-                      f"({type(exc).__name__}); using the lexical fallback", flush=True)
+                      f"({type(exc).__name__}: {str(exc)[:300]}); using the lexical fallback", flush=True)
                 emb = HashingEmbedder()
         _EMBEDDERS[model_name] = emb
         return emb

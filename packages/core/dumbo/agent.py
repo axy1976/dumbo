@@ -29,7 +29,7 @@ from dumbo.actions.stack import ActionStack, build_action_stack
 from dumbo.config import DumboConfig
 from dumbo.conversation import ConversationStore
 from dumbo.emotion import EmotionModel, EmotionState
-from dumbo.facts import FactExtractor
+from dumbo.facts import ExtractedFact, FactExtractor, explicit_only
 from dumbo.knowledge import KnowledgeStore, passages_block
 from dumbo.llm import BaseLLM, MockLLM, create_llm
 from dumbo.memory import MemoryStore
@@ -43,13 +43,19 @@ log = logging.getLogger("dumbo.agent")
 SYSTEM_PROMPT = (
     "You are Dumbo, the user's personal AI assistant and second brain. You run privately on their own "
     "devices. Be warm, direct and concise; talk like a thoughtful friend, not a manual.\n"
-    "You have a long-term memory. The 'Relevant memories' below are things the user told you before, "
-    "each with the date it was noted. Use them naturally when they matter — don't recite them, and "
-    "don't mention them if they aren't relevant. If two memories disagree, trust the most recent one.\n"
-    "If a personal question can't be answered from the memories or this conversation, say you don't "
-    "know and ask — never invent facts about the user. If you are unsure what the user wants, ask one "
-    "short clarifying question. You cannot take actions on devices unless a tool is explicitly connected."
+    "Answer questions about the world (facts, maths, advice) normally. Anything about the user themselves — "
+    "their name, age, health, family, belongings, plans — you know only from what they told you; if it isn't "
+    "in the notes or this conversation, say you don't know and ask — never invent facts about the user. If you "
+    "are unsure what the user wants, ask one short clarifying question. You cannot take actions on devices "
+    "unless a tool is explicitly connected."
 )
+
+# What the user told Dumbo before goes in the message *next to the question*, not up in the system prompt.
+# Measured on the real 1B model (evals/just_told.py items, 3 modes): the same notes in the system prompt were
+# used 49% of the time, beside the question 86%. Dated lines matter too: with them a later correction
+# ("actually her name is Mochi now") wins 79% of the time; without, 8%. A written-out rule about
+# conflicting notes made it *worse* (the model reasoned aloud and got it wrong), so there is none.
+NOTES_HEADER = "Notes the user has told you (answer from these when they answer the question):"
 
 
 @dataclass
@@ -174,12 +180,35 @@ class DumboAgent:
             log.exception("document search failed")  # chat must still work without it
             return []
 
-    def _remember(self, user_message: str) -> None:
-        """Extract durable facts the *user* stated and store them (runs off the reply path)."""
+    def _capture(self, user_message: str) -> list[tuple[ExtractedFact, Any]]:
+        """Keep what the user said, in their words, *now* — before the reply goes out, so the very next
+        message (typed a second later) finds it. Deterministic and quick: no model call."""
+        stored: list[tuple[ExtractedFact, Any]] = []
+        try:
+            for fact in self.extractor.capture(user_message):
+                item = self.memory.add(
+                    fact.tier, fact.text,
+                    {"source": "stated", "session": self.session_id},
+                    importance=fact.importance,
+                )
+                stored.append((fact, item))
+        except Exception:
+            log.exception("could not store what the user said")
+        return stored
+
+    def _enrich(self, user_message: str, stored: list[tuple[ExtractedFact, Any]]) -> None:
+        """Ask the model for more (off the reply path). It can add facts and refine importance; it can't
+        remove or replace what ``_capture`` kept."""
         try:
             with self._llm_lock:
-                facts = self.extractor.extract(user_message)
-            for fact in facts:
+                extra, rescored = self.extractor.enrich(user_message, [f for f, _ in stored])
+            for i, importance in rescored.items():
+                item = stored[i][1]
+                # ``add`` hands back the *existing* memory for a repeated statement (access_count > 0), and
+                # that one may be pinned or hand-tuned: the model only scores what was newly stored.
+                if item.access_count == 0 and not item.pinned:
+                    self.memory.update(item.id, importance=importance)
+            for fact in extra:
                 self.memory.add(
                     fact.tier, fact.text,
                     {"source": "extracted", "session": self.session_id},
@@ -191,10 +220,12 @@ class DumboAgent:
     # ── conversation ────────────────────────────────────────────────────
 
     @staticmethod
-    def _format_memories(memories) -> str:
-        """Dated lines, so the model can tell a stale statement from a newer one."""
-        lines = [f"- ({m.created_at[:10]}) {m.content}" for m in memories]
-        return "\n".join(lines) or "(none yet)"
+    def _notes(memories) -> str:
+        """The retrieved memories as dated notes ("" when there are none)."""
+        if not memories:
+            return ""
+        lines = "\n".join(f"- (noted {m.created_at[:10]}) {m.content}" for m in memories)
+        return f"{NOTES_HEADER}\n{lines}\n\n"
 
     def _prepare(self, user_message: str):
         """Steps 1-3: returns ``(messages, memories, sources)``."""
@@ -203,17 +234,13 @@ class DumboAgent:
         self.emotion.nudge(delta_valence=delta_v, delta_arousal=delta_a)
 
         memories = self.memory.search(user_message, top_k=self.config.memory.top_k)
-        system = (
-            f"{self.system_prompt}\n\n"
-            f"Current emotional state: {self.emotion.state.to_prompt_injection()}\n\n"
-            "Relevant memories (each dated; if two disagree, trust the most recent):\n"
-            f"{self._format_memories(memories)}"
-        )
+        system = f"{self.system_prompt}\n\nCurrent emotional state: {self.emotion.state.to_prompt_injection()}"
         hits = self._passages(user_message)
         if hits:
             system += "\n\n" + passages_block(hits)
         history = self.conversation.recent(self.session_id, limit=self.config.memory.history_turns * 2, for_model=True)
-        messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": user_message}]
+        messages = [{"role": "system", "content": system}, *history,
+                    {"role": "user", "content": self._notes(memories) + user_message}]
         return self.llm.fit_messages(messages), memories, [h.public(n) for n, h in enumerate(hits, 1)]
 
     def _reminder_turn(self, user_message: str) -> tuple[str, dict[str, Any] | None] | None:
@@ -234,17 +261,40 @@ class DumboAgent:
         return (f"I can set that reminder: “{req.text}” — {shown}. Nothing is saved until you confirm.",
                 {"kind": "reminder", "sentence": user_message, "text": req.text, "display": shown})
 
+    def _remember_turn(self, user_message: str) -> tuple[str, list[tuple[ExtractedFact, Any]]] | None:
+        """"Remember that the spare key is under the green pot" — the whole message is an instruction to
+        keep something.
+
+        A 1B model answers "I'll keep that in mind" and has kept nothing. So the statement is stored
+        by code first, and the reply says exactly what was stored; it can't be a promise nobody keeps.
+        """
+        if explicit_only(user_message) is None:
+            return None
+        stored = self._capture(user_message)
+        if not stored:
+            return None  # nothing could be stored: let the model answer rather than claim it was
+        lines = [fact.text for fact, _ in stored]
+        said = f"“{lines[0]}”" if len(lines) == 1 else "\n" + "\n".join(f"- {line}" for line in lines)
+        return f"Got it — I'll remember: {said}", stored
+
     def _finish(self, user_message: str, text: str, model: str, memories, fallback: bool,
                 interrupted: bool = False, sources: list[dict[str, Any]] | None = None,
-                suggestion: dict[str, Any] | None = None, remember: bool = True) -> TurnResult:
-        """Steps 5-6: persist the exchange and queue memory extraction."""
+                suggestion: dict[str, Any] | None = None, remember: bool = True,
+                stored: list[tuple[ExtractedFact, Any]] | None = None, enrich: bool = True) -> TurnResult:
+        """Steps 5-6: persist the exchange, keep what the user said, and queue the model's extra pass.
+
+        ``stored`` is passed when the caller already kept the user's statements (an explicit "remember
+        that …" is acknowledged only after it is really stored)."""
         self.conversation.append(self.session_id, "user", user_message)
         meta: dict[str, Any] = {"model": model}
         if interrupted:
             meta["interrupted"] = True
         self.conversation.append(self.session_id, "assistant", text, meta)
         if remember:
-            self._submit(self._remember, user_message)
+            if stored is None:
+                stored = self._capture(user_message)
+            if enrich and self.extractor.use_llm:
+                self._submit(self._enrich, user_message, stored)
         return TurnResult(
             response=text,
             emotion=self.emotion.state,
@@ -265,6 +315,9 @@ class DumboAgent:
         local = self._reminder_turn(user_message)
         if local is not None:
             return self._local_turn(user_message, *local)
+        kept = self._remember_turn(user_message)
+        if kept is not None:
+            return self._finish(user_message, kept[0], "code", [], False, stored=kept[1], enrich=False)
         messages, memories, sources = self._prepare(user_message)
         with self._llm_lock:
             response = self.llm.chat(messages)
@@ -287,6 +340,12 @@ class DumboAgent:
         if local is not None:
             self._last_stream_result = self._local_turn(user_message, *local)
             yield "token", local[0]
+            yield "done", self._last_stream_result
+            return
+        kept = self._remember_turn(user_message)
+        if kept is not None:
+            self._last_stream_result = self._finish(user_message, kept[0], "code", [], False, stored=kept[1], enrich=False)
+            yield "token", kept[0]
             yield "done", self._last_stream_result
             return
         messages, memories, sources = self._prepare(user_message)

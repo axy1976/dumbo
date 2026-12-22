@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Entitlements for the Dumbo app itself (hardened runtime). Not yet verified against a notarized build. -->
+<plist version="1.0">
+<dict>
+  <!-- Voice input: with the hardened runtime on, macOS will not even ask for the microphone without this
+       (Info.plist already carries the NSMicrophoneUsageDescription text). -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>

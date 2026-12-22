@@ -1,0 +1,182 @@
+# Build the macOS app: freeze the Python sidecar, bundle it into the Tauri app, optionally sign + notarize,
+# and (on a version tag) attach the result to a *draft* GitHub release.
+#
+# STATUS: written, never run. Nothing here has executed on GitHub's runners — expect to fix small things on the
+# first run (action versions are tags, not pinned commit SHAs; pin them once it works). Signing and notarization
+# are skipped unless the secrets below exist, so the first runs can only produce an unsigned build. Publishing is
+# never automatic: the release it makes is a draft that a person has to publish. See docs/RELEASE.md.
+#
+# Secrets (Settings -> Secrets and variables -> Actions), all optional; without them the build is unsigned:
+#   APPLE_CERTIFICATE            base64 of the "Developer ID Application" certificate exported as .p12
+#   APPLE_CERTIFICATE_PASSWORD   the .p12's password
+#   APPLE_SIGNING_IDENTITY       e.g. "Developer ID Application: Your Name (TEAMID)"
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD   notarization (an app-specific password)
+name: release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-14                      # Apple silicon: the sidecar bundles a Metal build of llama.cpp
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"           # a current 3.12.x (the 3.12.0 freezing bug is handled in packaging/pyi_compat.py)
+          cache: pip
+          cache-dependency-path: packages/core/pyproject.toml
+      - name: Install the core
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "packages/core[dev,pdf,phone,mcp]"
+      - name: Python tests
+        working-directory: packages/core
+        run: python -m pytest -q
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Rust tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test
+
+  build:
+    needs: test
+    runs-on: macos-14
+    timeout-minutes: 90
+    env:
+      # `secrets` cannot be tested inside `if:`, so the answer is computed once, here.
+      HAS_SIGNING: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_ID != '' && secrets.APPLE_TEAM_ID != '' && secrets.APPLE_APP_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: packages/core/pyproject.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Install the core and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e "packages/core[build,pdf,phone,mcp]"
+
+      # The build script never downloads anything (a missing model must be a loud error, not a quiet gap), so the
+      # download happens here, once, where the network is expected. It fills the Hugging Face cache the script reads.
+      - name: Fetch the embedder model (cached by the script, not downloaded by it)
+        run: |
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          print(snapshot_download("sentence-transformers/all-MiniLM-L6-v2"))
+          PY
+
+      - name: Freeze the sidecar (the build fails here if its self-test fails)
+        working-directory: packages/core
+        env:
+          PY: python
+        run: packaging/build_sidecar.sh
+
+      - name: Smoke-test the frozen sidecar as a stranger's machine would see it
+        working-directory: packages/core
+        run: python3 packaging/smoke_sidecar.py        # no model file on a runner: the checks that need one are skipped
+
+      - name: Build the app
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npx tauri build --bundles app
+
+      # Not Tauri's `bundle.resources`: that copy follows symbolic links and wrote every linked library twice
+      # (860 MB became 1,282 MB). embed_sidecar.sh keeps them as links and checks the copy.
+      - name: Put the frozen sidecar inside the app
+        run: packages/core/packaging/embed_sidecar.sh --app apps/desktop/src-tauri/target/release/bundle/macos/Dumbo.app
+
+      - name: Import the signing certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/build.keychain"; KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain
+          rm -f "$RUNNER_TEMP/certificate.p12"
+
+      - name: Sign, notarize and staple
+        if: env.HAS_SIGNING == 'true'
+        env:
+          DUMBO_SIGN_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          SKIP=""; [ "$HAS_NOTARY" = "true" ] || SKIP="--skip-notarize"
+          packages/core/packaging/sign_and_notarize.sh \
+            --app apps/desktop/src-tauri/target/release/bundle/macos/Dumbo.app \
+            --dmg "$RUNNER_TEMP/Dumbo.dmg" $SKIP
+
+      - name: Remove the temporary keychain
+        if: always() && env.HAS_SIGNING == 'true'
+        run: security delete-keychain "$KEYCHAIN" || true
+
+      - name: Package the artifacts
+        run: |
+          mkdir -p dist-release
+          APP="apps/desktop/src-tauri/target/release/bundle/macos/Dumbo.app"
+          LABEL="unsigned"; [ "$HAS_SIGNING" = "true" ] && LABEL="signed"
+          ditto -c -k --keepParent --sequesterRsrc "$APP" "dist-release/Dumbo-$LABEL-macos-arm64.zip"
+          [ -f "$RUNNER_TEMP/Dumbo.dmg" ] && cp "$RUNNER_TEMP/Dumbo.dmg" "dist-release/Dumbo-macos-arm64.dmg" || true
+          cat packages/core/packaging/dist/dumbo-sidecar/BUILD.json
+          ls -lh dist-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dumbo-macos-arm64
+          path: dist-release/*
+          if-no-files-found: error
+
+  draft-release:
+    # Only for a version tag. Makes a DRAFT: nothing is public until a person presses "Publish release".
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dumbo-macos-arm64
+          path: dist-release
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist-release/* --draft --verify-tag \
+            --title "Dumbo $GITHUB_REF_NAME" --generate-notes

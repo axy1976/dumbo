@@ -100,26 +100,39 @@ def test_history_is_trimmed_oldest_first_to_fit_the_context_window():
     agent, llm = scripted_agent(lambda m, s: "ok" if s is None else {"facts": []}, n_ctx=1100)
     try:
         for i in range(30):
-            agent.chat(f"message number {i} " + "filler " * 20)
+            agent.chat(f"what about message number {i}? " + "filler " * 20)   # a question: nothing here is memorised
         sent = [c for c in llm.calls if c["schema"] is None][-1]["messages"]
         text = " ".join(m["content"] for m in sent)
         assert len(sent) < 62                                  # 30 exchanges would be 62 messages
         assert llm.count_messages(sent) <= llm.n_ctx - llm.default_max_tokens
-        assert "message number 0 " not in text                 # the oldest went first…
-        assert "message number 28 " in text and sent[-1]["content"].startswith("message number 29")  # …the newest stayed
+        assert "message number 0? " not in text                # the oldest went first…
+        assert "message number 28? " in text and sent[-1]["content"].startswith("what about message number 29?")  # …the newest stayed
         assert sent[0]["role"] == "system"
     finally:
         agent.close()
 
 
-def test_retrieved_memories_are_dated_and_in_the_system_prompt():
+def test_retrieved_memories_are_dated_notes_next_to_the_question():
     agent, llm = scripted_agent(lambda m, s: "ok" if s is None else {"facts": []})
     try:
         agent.memory.add("semantic", "I'm allergic to peanuts.")
         agent.chat("Which foods are bad for my allergy to peanuts?")
-        system = llm.calls[0]["messages"][0]["content"]
-        assert "allergic to peanuts" in system and "trust the most recent" in system
-        assert "(20" in system  # a date stamp like (2026-12-19)
+        sent = llm.calls[0]["messages"]
+        last = sent[-1]["content"]
+        assert last.startswith("Notes the user has told you")
+        assert "allergic to peanuts" in last and last.endswith("Which foods are bad for my allergy to peanuts?")
+        assert "(noted 20" in last                            # a date stamp like (noted 2026-12-19)
+        assert "allergic to peanuts" not in sent[0]["content"]  # not buried in the system prompt (a 1B model ignores it there)
+        assert agent.history()[-2]["content"] == "Which foods are bad for my allergy to peanuts?"  # the notes aren't saved as the user's words
+    finally:
+        agent.close()
+
+
+def test_with_no_relevant_memory_the_question_is_sent_as_it_was_typed():
+    agent, llm = scripted_agent(lambda m, s: "ok" if s is None else {"facts": []})
+    try:
+        agent.chat("What's the capital of France?")
+        assert llm.calls[0]["messages"][-1]["content"] == "What's the capital of France?"
     finally:
         agent.close()
 
@@ -198,7 +211,8 @@ def test_hallucinated_facts_not_grounded_in_the_users_words_are_dropped():
         agent.chat("I live in Denver these days.")
         agent.wait_idle()
         contents = [m.content for m in agent.memory.list_items()]
-        assert contents == ["I live in Denver."]
+        # the user's own words are kept; the invented "billionaire" fact is not
+        assert contents == ["I live in Denver these days."]
     finally:
         agent.close()
 
